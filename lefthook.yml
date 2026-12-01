@@ -51,7 +51,7 @@ pre-commit:
         - "CHANGELOG.md"
         - "openspec/**"
         - ".claude/**"
-      run: vale {staged_files}
+      run: ./scripts/vale.sh {staged_files}
 
     # Reads the staged path, mounted read-only, rather than the whole
     # Dockerfile from stdin. The image builds run at push and in CI.
