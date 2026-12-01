@@ -11,9 +11,6 @@ uv.lock
 # Written by the release job, not by hand.
 CHANGELOG.md
 
-# Vale's downloaded style packages.
-styles/Google/
-styles/proselint/
 
 # OpenSpec artifacts follow the openspec CLI's own formatting conventions,
 # not this repo's prose style.

@@ -21,6 +21,8 @@ on:
       - scripts/test-lint-mechanics.sh
       - lefthook.yml
       - styles/**
+      - .github/vale/**
+      - scripts/vale.sh
       - .github/workflows/prose.yml
   pull_request:
     paths:
@@ -31,6 +33,8 @@ on:
       - scripts/test-lint-mechanics.sh
       - lefthook.yml
       - styles/**
+      - .github/vale/**
+      - scripts/vale.sh
       - .github/workflows/prose.yml
   workflow_dispatch:
 
@@ -42,10 +46,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Pinned like everything else. Vale's style packages are versioned
-  # separately and fetched by `vale sync`. No Go toolchain here to `go
-  # install` it with, so this is a release binary instead.
-  VALE_VERSION: v3.17.1
+  # Vale is pinned in .github/vale/Dockerfile and run by scripts/vale.sh, so the
+  # hook and this workflow cannot use different versions of it.
   # ltex-ls-plus is pinned inside scripts/lint-mechanics.sh and the
   # mechanics job's own container image instead, so the hook and this
   # workflow cannot install different versions of it.
@@ -88,14 +90,6 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install Vale
-        run: |
-          mkdir -p "$RUNNER_TEMP/vale"
-          version=${VALE_VERSION#v}
-          curl -fsSL "https://github.com/errata-ai/vale/releases/download/${VALE_VERSION}/vale_${version}_Linux_64-bit.tar.gz" \
-            | tar -xz -C "$RUNNER_TEMP/vale" vale
-          echo "$RUNNER_TEMP/vale" >> "$GITHUB_PATH"
 
       - name: Vale
         # The same script the pre-push hook runs, so the two cannot check

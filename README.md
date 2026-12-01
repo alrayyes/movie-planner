@@ -41,7 +41,7 @@ movie-planner-web, OMDb, the calendar, and the optional
   [lefthook](https://lefthook.dev) that runs the git hooks. There's a
   `package.json`, but nothing here is JavaScript; it exists only so those
   tools resolve and stay pinned.
-- **[Vale](https://vale.sh)**, pinned in
+- **[Vale](https://vale.sh)**, run from a pinned Docker image; see
   [CONTRIBUTING.md](CONTRIBUTING.md#getting-set-up).
 - **A Baikal (CalDAV) calendar already set up** — this tool doesn't
   provision one, only syncs to it.
