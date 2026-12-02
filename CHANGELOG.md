@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.11](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.10...movie-planner-v1.37.11) (2026-12-02)
+
+
+### Bug Fixes
+
+* **nix:** relax the httpx pin to nixpkgs' version ([#531](https://github.com/alrayyes/movie-planner/issues/531)) ([6a091ad](https://github.com/alrayyes/movie-planner/commit/6a091ad86a0c8390f56b4a0c5cc02ce3458b3f7a)), closes [#530](https://github.com/alrayyes/movie-planner/issues/530)
+
 ## [1.37.10](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.9...movie-planner-v1.37.10) (2026-12-02)
 
 
