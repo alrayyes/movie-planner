@@ -272,10 +272,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: hadolint
-        run: >
-          docker run --rm -i
-          hadolint/hadolint:v2.14.0@sha256:27086352fd5e1907ea2b934eb1023f217c5ae087992eb59fde121dce9c9ff21e
-          < Dockerfile
+        run: ./scripts/hadolint.sh Dockerfile
       - name: docker build
         # Proves the image still builds — hadolint only reads the Dockerfile
         # as text and can't catch that on its own. Not pushed here; the
