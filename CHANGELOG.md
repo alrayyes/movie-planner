@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.10](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.9...movie-planner-v1.37.10) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps-dev:** bump mutmut ([#527](https://github.com/alrayyes/movie-planner/issues/527)) ([9cb4842](https://github.com/alrayyes/movie-planner/commit/9cb4842a538576a36368e775dee4d297f37bc784))
+
 ## [1.37.9](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.8...movie-planner-v1.37.9) (2026-12-01)
 
 
