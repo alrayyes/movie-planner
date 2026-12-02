@@ -83,3 +83,35 @@ updates:
       vale-major:
         patterns: ["*"]
         update-types: [major]
+
+  # The stub Dockerfiles that pin ltex-cli-plus and hadolint for the hook and CI
+  # scripts. ci: because they change the pipeline, not what ships.
+  - package-ecosystem: docker
+    directory: /.github/ltex
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      ltex:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      ltex-major:
+        patterns: ["*"]
+        update-types: [major]
+
+  - package-ecosystem: docker
+    directory: /.github/hadolint
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      hadolint:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      hadolint-major:
+        patterns: ["*"]
+        update-types: [major]

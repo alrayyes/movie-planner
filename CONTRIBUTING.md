@@ -24,10 +24,11 @@
   packages. `.github/vale/Dockerfile` is the one place the image is pinned,
   and Dependabot bumps it there.
 
-  `ltex-cli-plus` needs nothing installed: the hook fetches and caches it
-  on first use. The pre-push hook checks only the Markdown in your push, and
-  all of it when `.ltex.json` or `scripts/lint-mechanics.sh` changed. CI, and
-  `bun run lint:mechanics` by hand, check every document.
+  `ltex-cli-plus` and hadolint run the same way, from images pinned in
+  `.github/ltex/Dockerfile` and `.github/hadolint/Dockerfile`. Without Docker
+  the hooks fail and say so. The pre-push hook checks only the Markdown in
+  your push, and all of it when `.ltex.json` or `scripts/lint-mechanics.sh`
+  changed. CI, and `bun run lint:mechanics` by hand, check every document.
 
 - **[Docker](https://docs.docker.com/engine/install/)**, running locally,
   for the hooks that lint and build `Dockerfile`: hadolint at commit, the

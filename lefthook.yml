@@ -57,9 +57,7 @@ pre-commit:
     # Dockerfile from stdin. The image builds run at push and in CI.
     - name: hadolint
       glob: "Dockerfile"
-      run: docker run --rm -v "$PWD":/work:ro -w /work
-        hadolint/hadolint:v2.14.0@sha256:27086352fd5e1907ea2b934eb1023f217c5ae087992eb59fde121dce9c9ff21e
-        hadolint {staged_files}
+      run: ./scripts/hadolint.sh {staged_files}
 
 commit-msg:
   jobs:
@@ -137,9 +135,8 @@ pre-push:
     - name: vale
       run: bun run lint:prose
 
-    # Grammar and spelling. Left out of pre-commit on the grounds that it is a
-    # ~300 MB download, which it is — but it caches outside the repository and
-    # then costs about ten seconds. It takes only the Markdown in the push (a
+    # Grammar and spelling. Left out of pre-commit because a JVM start costs
+    # about ten seconds a file, from the image .github/ltex/Dockerfile pins. It takes only the Markdown in the push (a
     # change to .ltex.json or the script checks all of it), so a push with no
     # prose never starts the JVM. CI checks everything.
     - name: mechanics
@@ -150,9 +147,7 @@ pre-push:
       run: ./scripts/lint-mechanics.sh {push_files}
 
     - name: hadolint
-      run:
-        docker run --rm -i hadolint/hadolint:v2.14.0@sha256:27086352fd5e1907ea2b934eb1023f217c5ae087992eb59fde121dce9c9ff21e
-        < Dockerfile
+      run: ./scripts/hadolint.sh Dockerfile
 
     - name: docker-build
       run: docker build -t movie-planner:pre-push-check . && docker rmi movie-planner:pre-push-check
