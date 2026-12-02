@@ -164,8 +164,14 @@
           # runtime dependency covered by the same "use nixpkgs' own
           # versions" tradeoff, and 3.14.5 -> 3.14.6 is a patch bump with
           # no behavior this project depends on.
+          #
+          # httpx (issue #530): pyproject.toml pins httpx==0.29.0 and
+          # the pinned nixpkgs ships 0.28.1, so the runtime-deps check
+          # failed with "httpx==0.29.0 not satisfied by version 0.28.1".
+          # Same lag, same fix. Drop the entry once nixpkgs ships 0.29.
           pythonRelaxDeps = [
             "caldav"
+            "httpx"
             "icalendar"
             "rapidfuzz"
             "tomlkit"
