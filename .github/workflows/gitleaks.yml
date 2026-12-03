@@ -40,4 +40,8 @@ jobs:
       # per pull request, which a rewritten history would still leave
       # pointing at pre-rewrite commits. HEAD, because a pull request is checked
       # out as a detached merge commit that no branch or tag reaches.
-      - run: gitleaks git --redact --no-banner --log-opts="HEAD --branches --tags" .
+      # remerge shows what a merge resolution itself added, which plain `git log -p`
+      # leaves out. It writes temporary git objects, so the checkout has to stay
+      # writable. An octopus merge gets no remerge diff, so it isn't read. gitleaks
+      # exits 0 when git fails under it, so fail-on-git-error.sh fails the step.
+      - run: ./scripts/fail-on-git-error.sh gitleaks git --redact --no-banner --log-opts="HEAD --branches --tags --diff-merges=remerge" .
