@@ -25,3 +25,51 @@ if [ -z "$opts" ] || ! git -C "$repo" log --format=%s $opts | grep -qx 'from the
 	exit 1
 fi
 echo "ok: the secret scan reads a commit only HEAD reaches"
+
+# git shows no patch for a merge unless it's asked to, so a line typed while
+# resolving one would go unread.
+commit_line() {
+	echo "$1" >"$repo/f"
+	git -C "$repo" add f
+	git -C "$repo" commit -q -m "$1"
+}
+commit_line base
+git -C "$repo" branch -q other
+commit_line ours
+ours=$(git -C "$repo" rev-parse HEAD)
+git -C "$repo" checkout -q other
+commit_line theirs
+git -C "$repo" checkout -q --detach "$ours"
+git -C "$repo" merge -q other >/dev/null 2>&1 || :
+commit_line 'typed while resolving'
+# Without a second parent there was no conflict to resolve and nothing is proved.
+git -C "$repo" rev-parse -q --verify 'HEAD^2' >/dev/null
+
+opts=$(sed -n 's/.*--log-opts="\([^"]*\)".*/\1/p' "$(dirname "$0")/../.github/workflows/gitleaks.yml")
+# shellcheck disable=SC2086 # the options are several words
+if ! git -C "$repo" log -p -U0 --format= $opts | grep -qx '+typed while resolving'; then
+	echo ".github/workflows/gitleaks.yml: --log-opts=\"$opts\" skips what a merge resolution adds" >&2
+	exit 1
+fi
+echo "ok: the secret scan reads what a merge resolution adds"
+
+# gitleaks exits 0 when git fails under it, so a guard reads its log.
+guard="$(dirname "$0")/fail-on-git-error.sh"
+status=0
+sh "$guard" sh -c 'echo "ERR [git] fatal: no objects" >&2' >/dev/null 2>&1 || status=$?
+if [ "$status" -ne 1 ]; then
+	echo "fail-on-git-error.sh: a scan git failed in passed" >&2
+	exit 1
+fi
+sh "$guard" true
+status=0
+sh "$guard" sh -c 'exit 3' >/dev/null 2>&1 || status=$?
+if [ "$status" -ne 3 ]; then
+	echo "fail-on-git-error.sh: the scan's own exit code was lost" >&2
+	exit 1
+fi
+if ! grep -Eq 'fail-on-git-error.sh (docker run|gitleaks git)' "$(dirname "$0")/../.github/workflows/gitleaks.yml"; then
+	echo ".github/workflows/gitleaks.yml: the scan doesn't run through fail-on-git-error.sh" >&2
+	exit 1
+fi
+echo "ok: the secret scan fails when git does"
