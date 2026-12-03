@@ -119,6 +119,9 @@ pre-push:
         uv run mutmut results
         uv run python scripts/check_mutmut_survivors.py check $files
 
+    - name: test-secret-scan
+      run: ./scripts/test-secret-scan.sh
+
     # These are `package.json` scripts rather than the commands spelled out,
     # because CI runs the same ones and a literal copied into two files drifts
     # the first time somebody edits one of them.

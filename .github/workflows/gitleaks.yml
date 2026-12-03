@@ -38,5 +38,6 @@ jobs:
       # Scoped to branches and tags rather than every ref, matching
       # example.invalid/main's ci.yml: GitHub keeps a permanent refs/pull/<n>/head
       # per pull request, which a rewritten history would still leave
-      # pointing at pre-rewrite commits.
-      - run: gitleaks git --redact --no-banner --log-opts="--branches --tags" .
+      # pointing at pre-rewrite commits. HEAD, because a pull request is checked
+      # out as a detached merge commit that no branch or tag reaches.
+      - run: gitleaks git --redact --no-banner --log-opts="HEAD --branches --tags" .
