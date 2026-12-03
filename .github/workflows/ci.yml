@@ -43,7 +43,7 @@ jobs:
       - name: bandit
         run: uv run bandit -q -r src/movie_planner
       - name: the secret scan reads a pull request's commits
-        run: ./scripts/test-secret-scan.sh && shellcheck scripts/test-secret-scan.sh
+        run: ./scripts/test-secret-scan.sh && shellcheck scripts/test-secret-scan.sh scripts/fail-on-git-error.sh
 
   # Fails only on advisories this change adds over its base (rules/dependencies.md): bun.lock
   # through bun audit, uv.lock through pip-audit. What is already on main is the scan's to
