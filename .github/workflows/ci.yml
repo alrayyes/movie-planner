@@ -425,7 +425,7 @@ jobs:
         # Frozen, so a drifted lockfile fails the job rather than silently
         # resolving to something nobody committed.
         run: bun install --frozen-lockfile
-      - name: prettier --check
+      - name: biome format
         run: bun run format:check
       - name: markdownlint
         run: bun run lint:md

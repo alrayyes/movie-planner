@@ -14,7 +14,7 @@
   and installs everything pinned in `uv.lock`.
 
 - **[bun](https://bun.sh)** for the tooling that isn't Python —
-  commitlint, Prettier, markdownlint, and the
+  commitlint, Biome, markdownlint, and the
   [lefthook](https://lefthook.dev) that runs the git hooks. There's a
   `package.json`, but nothing here is JavaScript; it exists only so those
   tools resolve and stay pinned.
@@ -60,7 +60,7 @@ uv run mypy                # strict type checking, src/ and tests/
 uv run bandit -r src/movie_planner   # static security scan
 uv run mutmut run          # mutation testing, then `uv run mutmut results`
 
-bun run format:check       # prettier --check, add --write to fix
+bun run format:check       # biome format, add --write to fix
 bun run lint:md
 bun run lint:prose         # vale
 bun run lint:mechanics     # ltex-cli-plus
