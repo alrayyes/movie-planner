@@ -16,7 +16,7 @@ itself.
   `movie-planner` itself uses - there's no separate install; both
   tools come from `uv sync` in this repo.
 - An IMAP mailbox (a local [Proton Mail
-  Bridge](https://proton.me/mail/bridge) instance, or a Gmail account
+Bridge](https://proton.me/mail/bridge) instance, or a Gmail account
   with an app password), or a local mbox-format file (mutt's own
   storage, or Thunderbird's default local-folder format, which is also
   plain mbox).

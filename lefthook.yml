@@ -9,7 +9,7 @@
 pre-commit:
   jobs:
     # ruff format decides the layout, ruff check then judges what it
-    # produced — the same ordering reason as Prettier before markdownlint
+    # produced — the same ordering reason as Biome before markdownlint
     # below.
     - name: ruff-format
       glob: "*.py"
@@ -30,12 +30,12 @@ pre-commit:
       run: uv run pyproject-fmt {staged_files}; uv run pyproject-fmt --check {staged_files}
       stage_fixed: true
 
-    # Prettier decides the layout, markdownlint then judges what Prettier
-    # produced. The other order has markdownlint fixing something Prettier is
+    # Biome decides the layout, markdownlint then judges what Biome
+    # produced. The other order has markdownlint fixing something Biome is
     # about to overwrite.
-    - name: prettier
+    - name: biome
       glob: "*.{md,yml,yaml}"
-      run: bunx prettier --write {staged_files}
+      run: bunx biome format --write {staged_files}
       stage_fixed: true
 
     - name: markdownlint
@@ -125,7 +125,7 @@ pre-push:
     # These are `package.json` scripts rather than the commands spelled out,
     # because CI runs the same ones and a literal copied into two files drifts
     # the first time somebody edits one of them.
-    - name: prettier
+    - name: biome
       run: bun run format:check
 
     - name: markdownlint
