@@ -214,6 +214,12 @@
             homepage = "https://github.com/alrayyes/movie-planner";
             license = pkgs.lib.licenses.gpl3Only;
             mainProgram = "movie-planner";
+            maintainers = [
+              {
+                name = "Ryan Kes";
+                email = "alias+nix@ryankes.eu";
+              }
+            ];
           };
         };
 

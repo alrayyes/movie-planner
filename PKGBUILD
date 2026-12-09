@@ -1,4 +1,4 @@
-# Maintainer: alrayyes <alrayyes@users.noreply.github.com>
+# Maintainer: Ryan Kes <alias+aur@ryankes.eu>
 #
 # Builds for real from the tagged release tarball, against Arch's own
 # python-* packages — not the frozen-binary approach the .deb/.rpm
