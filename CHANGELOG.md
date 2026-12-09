@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.37.12](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.11...movie-planner-v1.37.12) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** bump filelock from 4.2.1 to 4.3.0 ([#538](https://github.com/alrayyes/movie-planner/issues/538)) ([f4c8c79](https://github.com/alrayyes/movie-planner/commit/f4c8c79f4cb3f0cf38e2f1e58fde7f42f5a6afe3))
+* **deps:** bump the python-dependencies group across 1 directory with 3 updates ([#540](https://github.com/alrayyes/movie-planner/issues/540)) ([725d7a2](https://github.com/alrayyes/movie-planner/commit/725d7a24de292f00ede558457332fd28dc4df621))
+
 ## [1.37.11](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.10...movie-planner-v1.37.11) (2026-12-02)
 
 
