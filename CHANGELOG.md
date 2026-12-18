@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.13](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.12...movie-planner-v1.37.13) (2026-12-18)
+
+
+### Bug Fixes
+
+* **deps:** bump the python-dependencies group with 2 updates ([#545](https://github.com/alrayyes/movie-planner/issues/545)) ([65208ce](https://github.com/alrayyes/movie-planner/commit/65208ce9be18907c100353bfc8bc4dd0fc5f82c8))
+
 ## [1.37.12](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.11...movie-planner-v1.37.12) (2026-12-09)
 
 
