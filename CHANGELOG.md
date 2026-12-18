@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.14](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.13...movie-planner-v1.37.14) (2026-12-18)
+
+
+### Documentation
+
+* **ci:** say why each fetch-depth: 0 needs history ([#551](https://github.com/alrayyes/movie-planner/issues/551)) ([add098c](https://github.com/alrayyes/movie-planner/commit/add098c9ad6fe69c767d6146bbd845522fb01422))
+
 ## [1.37.13](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.12...movie-planner-v1.37.13) (2026-12-18)
 
 
