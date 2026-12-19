@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.15](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.14...movie-planner-v1.37.15) (2026-12-19)
+
+
+### Bug Fixes
+
+* **build:** allow uv-build 0.14 ([#554](https://github.com/alrayyes/movie-planner/issues/554)) ([f83677c](https://github.com/alrayyes/movie-planner/commit/f83677c245219786374d97717347f4c5e6c6ee20)), closes [#553](https://github.com/alrayyes/movie-planner/issues/553) [#407](https://github.com/alrayyes/movie-planner/issues/407)
+
 ## [1.37.14](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.13...movie-planner-v1.37.14) (2026-12-18)
 
 
