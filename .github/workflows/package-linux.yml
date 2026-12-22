@@ -36,7 +36,7 @@ jobs:
         with:
           # Pinned like any other toolchain. The Python version itself comes
           # from .python-version, which setup-uv reads without being told to.
-          version: "0.12.7"
+          version: "0.14.0"
 
       - name: uv sync
         # Not --no-dev: click-man is a dev dependency, and the man pages it

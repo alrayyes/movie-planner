@@ -2,7 +2,7 @@
 # icalendar's recurring-events extra) ships manylinux wheels built against
 # glibc, so alpine's musl would force a from-source compile instead of
 # using the prebuilt wheel.
-FROM ghcr.io/astral-sh/uv:0.12.7@sha256:95f2aa1fe59274951cfe9b0cbc7972e879ff1004bc8945d130a32eb0dbd85945 AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 FROM python:3.14-slim-bookworm@sha256:416f0db2a2b561945630cef9877a7ea0581b27449eb9fd9df42f03e1b74b5b63 AS builder
 
 COPY --from=uv /uv /usr/local/bin/uv
