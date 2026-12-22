@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.37.16](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.15...movie-planner-v1.37.16) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** bump rapidfuzz from 3.14.7 to 4.0.0 ([#560](https://github.com/alrayyes/movie-planner/issues/560)) ([26c6c48](https://github.com/alrayyes/movie-planner/commit/26c6c48aead02df2d56d1640ad7288042d0acb87))
+* **deps:** bump the python-dependencies group across 1 directory with 5 updates ([#562](https://github.com/alrayyes/movie-planner/issues/562)) ([44ae7a6](https://github.com/alrayyes/movie-planner/commit/44ae7a6ce8e6d2dc8fa081786f5fa0935b866695))
+
 ## [1.37.15](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.14...movie-planner-v1.37.15) (2026-12-19)
 
 
