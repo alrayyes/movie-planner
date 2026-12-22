@@ -27,7 +27,7 @@ jobs:
         with:
           # Pinned like any other toolchain. The Python version itself comes
           # from .python-version, which setup-uv reads without being told to.
-          version: "0.12.7"
+          version: "0.14.0"
       - name: uv sync
         # Frozen, so a drifted uv.lock fails the job rather than silently
         # resolving to something nobody committed.
@@ -81,7 +81,7 @@ jobs:
       - if: ${{ !cancelled() && (steps.changed.outcome == 'failure' || steps.changed.outputs.deps == 'true') }}
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.12.7"
+          version: "0.14.0"
       # One gate step per tool: a gate keeps no ticket, so there is no title to clash, and one
       # tool's error can't be masked by another tool's advisory IDs (advisory-scan#8).
       - name: bun audit
@@ -111,7 +111,7 @@ jobs:
         with:
           # Pinned like any other toolchain. The Python version itself comes
           # from .python-version, which setup-uv reads without being told to.
-          version: "0.12.7"
+          version: "0.14.0"
       - run: uv sync --frozen
       - name: pytest
         run: |
@@ -209,7 +209,7 @@ jobs:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: "0.12.7"
+          version: "0.14.0"
       - run: uv sync --frozen
       # #385: the gate below only reads the files this diff touches, so only
       # those files' mutants are run. A full run is ~5100 mutants and 17 to 21
@@ -263,12 +263,14 @@ jobs:
         with:
           # Pinned like any other toolchain. The Python version itself comes
           # from .python-version, which setup-uv reads without being told to.
-          version: "0.12.7"
+          version: "0.14.0"
       - name: uv build
         # Proves the wheel and sdist still build before anyone merges.
         # Nothing publishes them — this template doesn't wire a registry up;
         # a project stamped from it adds that the day it needs one.
-        run: uv build
+        run: |
+          uv build
+          python3 scripts/check-sdist-format.py dist/*.tar.gz
 
   docker:
     runs-on: ubuntu-24.04
