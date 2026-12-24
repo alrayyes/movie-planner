@@ -38,6 +38,10 @@ jobs:
         run: uv run ruff format --check
       - name: pyproject-fmt --check
         run: uv run pyproject-fmt --check pyproject.toml
+      # Report only: vulture exits 3 on findings, which passes. Anything else
+      # means it didn't run.
+      - name: vulture (report only)
+        run: uv run vulture || [ $? -eq 3 ]
       - name: mypy
         run: uv run mypy
       - name: bandit

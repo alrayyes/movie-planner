@@ -169,14 +169,9 @@ class CalendarClient:
         # ignore for strict mode's disallow_untyped_calls.
         return cls(cast(_CalDAVCalendar, client.calendar(url=url)))  # type: ignore[no-untyped-call]
 
-    def check_connection(self) -> None:
-        self._calendar.events()
-
     def list_events(self) -> list[str]:
         """Raw iCalendar text for every event on the calendar - the read
-        side `sync pull` (issue #235) needs; `check_connection` above
-        deliberately doesn't route through this, it only needs
-        connectivity, not the data.
+        side `sync pull` (issue #235) needs.
         """
         return [cast(_CalDAVEvent, e).data for e in self._calendar.events()]
 

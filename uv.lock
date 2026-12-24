@@ -883,6 +883,7 @@ dev = [
     { name = "ruff" },
     { name = "testcontainers" },
     { name = "types-jsonschema" },
+    { name = "vulture" },
 ]
 
 [package.metadata]
@@ -911,6 +912,7 @@ dev = [
     { name = "ruff", specifier = "==0.17.8" },
     { name = "testcontainers", specifier = "==4.15" },
     { name = "types-jsonschema", specifier = "==4.26.0.20261006" },
+    { name = "vulture", specifier = "==2.16" },
 ]
 
 [[package]]
@@ -1958,6 +1960,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/0f/dd/da4c654c8b14556e029dd20136c28fd0e40b056fed88cbbe55c1ba2edd7b/urllib3_future-2.24.905.tar.gz", hash = "sha256:bb07b332340f81d38f47080242e4ab0ae46fc3a257666e390b65e47b8d2b10a1", size = 1385778, upload-time = "2026-08-28T08:48:21.237Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/01/f9/518ed3aba95c2e8058369c1bcbc2a49ec21644dd3390ae5506b6b3099d52/urllib3_future-2.24.905-py3-none-any.whl", hash = "sha256:539d5b29e8d56ea6c1142d81066605ee46c5430950e513de58f1da1d9611593d", size = 818281, upload-time = "2026-08-28T08:48:19.512Z" },
+]
+
+[[package]]
+name = "vulture"
+version = "2.16"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/66/3e/4d08c5903b2c0c70cad583c170cc4a663fc6a61e2ad00b711fcda61358cd/vulture-2.16.tar.gz", hash = "sha256:f8d9f6e2af03011664a3c6c240c9765b3f392917d3135fddca6d6a68d359f717", size = 52680, upload-time = "2026-03-25T14:41:27.141Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f5/be/f935130312330614811dae2ea9df3f395f6d63889eb6c2e68c14507152ee/vulture-2.16-py3-none-any.whl", hash = "sha256:6e0f1c312cef1c87856957e5c2ca9608834a7c794c2180477f30bf0e4cc58eee", size = 26993, upload-time = "2026-03-25T14:41:26.21Z" },
 ]
 
 [[package]]
