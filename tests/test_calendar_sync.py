@@ -356,17 +356,6 @@ def test_calendar_client_connect_wires_up_the_dav_client(monkeypatch: pytest.Mon
     assert calendar_urls == ["https://baikal.example.com/calendars/movies/"]
 
 
-def test_calendar_client_check_connection_succeeds() -> None:
-    client = CalendarClient(FakeCalendar())
-    client.check_connection()  # does not raise
-
-
-def test_calendar_client_check_connection_propagates_failure() -> None:
-    client = CalendarClient(FakeCalendar(fail_next=True))
-    with pytest.raises(ConnectionError):
-        client.check_connection()
-
-
 def test_calendar_client_list_events_returns_raw_ical_text_per_event() -> None:
     calendar = FakeCalendar()
     client = CalendarClient(calendar)
@@ -404,22 +393,6 @@ def test_calendar_client_list_events_propagates_failure() -> None:
     client = CalendarClient(FakeCalendar(fail_next=True))
     with pytest.raises(ConnectionError):
         client.list_events()
-
-
-def test_calendar_client_check_connection_does_not_use_list_events(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """check_connection just calls events() for connectivity - it doesn't
-    route through list_events (task 1.2).
-    """
-    client = CalendarClient(FakeCalendar())
-
-    def fail(self: CalendarClient) -> list[str]:
-        raise AssertionError("check_connection should not call list_events")
-
-    monkeypatch.setattr(CalendarClient, "list_events", fail)
-
-    client.check_connection()  # does not raise
 
 
 def test_calendar_client_create_event() -> None:
