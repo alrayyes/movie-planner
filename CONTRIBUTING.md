@@ -55,6 +55,7 @@ uv run pytest
 uv run pytest --cov=movie_planner --cov-report=term-missing
 uv run ruff check          # the linter
 uv run ruff check --fix    # its fixer
+uv run vulture             # unused code, report only
 uv run ruff format         # the formatter; add --check for the check-only form
 uv run mypy                # strict type checking, src/ and tests/
 uv run bandit -r src/movie_planner   # static security scan
@@ -217,6 +218,19 @@ verification run to just those. Cheap, fast, and it catches a broken
 change before it burns OMDb quota or pushes hundreds of malformed
 calendar updates. Only run the full, unscoped command once the small
 sample confirms the change does what it's supposed to.
+
+## Dead code
+
+ruff finds unused imports and variables, not a function nothing calls.
+[vulture](https://github.com/jendrikseipp/vulture) does: `uv run vulture`. It
+runs in CI only, over `src` and never `tests`, so code only a test calls
+still shows up. A finding never fails the build. A broken run does. Its settings
+are under `[tool.vulture]` in `pyproject.toml`.
+
+The findings that were there when the check arrived are in
+`vulture_whitelist.py`: false positives, public API and names not settled yet.
+Entries match by name, so one hides every unused name like it. Only remove
+entries.
 
 ## Commit messages
 
