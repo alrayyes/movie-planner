@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.37.18](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.17...movie-planner-v1.37.18) (2026-12-25)
+
+
+### Bug Fixes
+
+* **deps:** bump pygments from 2.21.0 to 2.21.1 in the python-dependencies group ([#583](https://github.com/alrayyes/movie-planner/issues/583)) ([9c53a42](https://github.com/alrayyes/movie-planner/commit/9c53a42c4cbba60c7453933bab6040052e308965))
+* **deps:** bump qh3 from 1.9.4 to 2.1.2 ([#585](https://github.com/alrayyes/movie-planner/issues/585)) ([34637be](https://github.com/alrayyes/movie-planner/commit/34637beb8c8e5392d8dd63ae580dfc9c7af18249))
+* **deps:** bump x-wr-timezone from 2.0.1 to 3.0.0 ([#584](https://github.com/alrayyes/movie-planner/issues/584)) ([a21112f](https://github.com/alrayyes/movie-planner/commit/a21112fed00248159f3445808ce582dfa6b6aa69))
+* keep development tools out of the frozen binary ([#587](https://github.com/alrayyes/movie-planner/issues/587)) ([43bb59f](https://github.com/alrayyes/movie-planner/commit/43bb59f367aa80ad1e43b153bed08c8eafd6e8c2))
+
 ## [1.37.17](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.16...movie-planner-v1.37.17) (2026-12-25)
 
 
