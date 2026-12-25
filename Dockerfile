@@ -28,8 +28,10 @@ FROM builder AS pyinstaller
 # bundles; not part of the slim base image.
 RUN apt-get update && apt-get install -y --no-install-recommends binutils=2.40-2 \
   && rm -rf /var/lib/apt/lists/*
-RUN uv sync --frozen --no-editable && \
-  uv run pyinstaller --onefile --name movie-planner --distpath /dist /opt/venv/bin/movie-planner
+RUN uv sync --frozen --no-dev --group binary --no-editable && \
+  uv run --no-sync pyinstaller --onefile --exclude-module setuptools --name movie-planner --distpath /dist /opt/venv/bin/movie-planner
+COPY scripts/check-binary.sh scripts/
+RUN PATH="/opt/venv/bin:$PATH" scripts/check-binary.sh /dist/movie-planner
 
 # Its own image, sharing no runtime container with movie-planner's own -
 # separate credentials, separate mounted config, separate least-privilege
