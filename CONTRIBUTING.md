@@ -262,5 +262,9 @@ Dependabot titles a transitive `uv` bump `fix:` even when only development
 tooling uses it. `dependabot-auto-merge` reads `uv.lock` before and after
 (`scripts/squash-subject.py`) and squashes those as `chore(deps-dev):`, so they
 don't cut a release. A bump that moves a shipped package stays `fix:`.
-`pyinstaller`, `pyinstaller-hooks-contrib` and `packaging` count as
-shipped, because their code is inside the binary.
+`pyinstaller` and `pyinstaller-hooks-contrib` count as shipped, because their
+code is inside the binary.
+
+The binary is built from the runtime dependencies plus the `binary` dependency
+group, because `pyinstaller` picks up whatever else is installed.
+`scripts/check-binary.sh` fails the build if a development tool gets in.
