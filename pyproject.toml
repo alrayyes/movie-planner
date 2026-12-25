@@ -44,7 +44,7 @@ dev = [
   "pytest-cov==7.1",
   "ruff==0.17.8",
   "testcontainers==4.15",
-  "types-jsonschema==4.26.0.20261006",
+  "types-jsonschema==4.26.0.20261220",
   "vulture==2.16",
 ]
 
