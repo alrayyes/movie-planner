@@ -21,11 +21,11 @@
 - **[Vale](https://vale.sh)**, for the style tier of the prose lint, needs
   nothing beyond Docker: `scripts/vale.sh` runs it from a
   [container image](https://github.com/alrayyes/vale) that carries its style
-  packages. `.github/vale/Dockerfile` is the one place the image is pinned,
+  packages. `docker/vale/Dockerfile` is the one place the image is pinned,
   and Dependabot bumps it there.
 
   `ltex-cli-plus` and hadolint run the same way, from images pinned in
-  `.github/ltex/Dockerfile` and `.github/hadolint/Dockerfile`. Without Docker
+  `docker/ltex/Dockerfile` and `docker/hadolint/Dockerfile`. Without Docker
   the hooks fail and say so. The pre-push hook checks only the Markdown in
   your push, and all of it when `.ltex.json` or `scripts/lint-mechanics.sh`
   changed. CI, and `bun run lint:mechanics` by hand, check every document.

@@ -139,7 +139,7 @@ pre-push:
       run: bun run lint:prose
 
     # Grammar and spelling. Left out of pre-commit because a JVM start costs
-    # about ten seconds a file, from the image .github/ltex/Dockerfile pins. It takes only the Markdown in the push (a
+    # about ten seconds a file, from the image docker/ltex/Dockerfile pins. It takes only the Markdown in the push (a
     # change to .ltex.json or the script checks all of it), so a push with no
     # prose never starts the JVM. CI checks everything.
     - name: mechanics

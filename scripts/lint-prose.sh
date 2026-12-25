@@ -12,7 +12,7 @@ set -uo pipefail
 
 cd "$(dirname "$0")/.."
 
-# Vale runs from the image .github/vale/Dockerfile pins, through
+# Vale runs from the image docker/vale/Dockerfile pins, through
 # scripts/vale.sh. The image carries the Google and proselint styles, so there
 # is nothing to fetch, and a missing style can't make a run report nothing.
 
