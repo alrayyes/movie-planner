@@ -24,7 +24,7 @@ dependencies = [
   "questionary==2.1.1",
   "rapidfuzz==4.0.1",
   "tomlkit==0.15.3",
-  "typer==0.29.4",
+  "typer==0.29.5",
 ]
 scripts.movie-planner = "movie_planner:main"
 scripts.pathe-mail-import = "movie_planner.mail_import.cli:main"
