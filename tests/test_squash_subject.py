@@ -12,8 +12,10 @@ RELEASELESS = "chore(deps-dev): bump the python-dependencies group with 1 update
 
 def lock(**versions: str) -> str:
     """A uv.lock where app ships typer -> click and develops with pytest -> pluggy."""
-    v = {"typer": "1", "click": "1", "rich": "1", "pytest": "1", "pluggy": "1"} | versions
-    edges = {"typer": ["click"], "pytest": ["pluggy"]}
+    v = {"typer": "1", "click": "1", "rich": "1", "pytest": "1", "pluggy": "1"}
+    v |= {"pyinstaller": "1", "pyinstaller-hooks-contrib": "1", "altgraph": "1"}
+    v |= dict.fromkeys(("packaging",), "1") | versions
+    edges = {"typer": ["click"], "pytest": ["pluggy"], "pyinstaller": ["altgraph", "packaging"]}
     text = """version = 1
 [[package]]
 name = "app"
@@ -21,7 +23,7 @@ version = "1"
 source = { editable = "." }
 dependencies = [{ name = "typer", extra = ["fancy"] }]
 [package.dev-dependencies]
-dev = [{ name = "pytest" }]
+dev = [{ name = "pytest" }, { name = "pyinstaller" }]
 """
     for name, version in v.items():
         deps = ", ".join(f'{{ name = "{d}" }}' for d in edges.get(name, []))
@@ -63,6 +65,16 @@ def test_any_releaseless_dependency_prefix_releases_a_shipped_change(
 ) -> None:
     title = RELEASELESS.replace("chore(deps-dev):", prefix)
     assert subject(tmp_path, title, lock(click="2")) == TITLE
+
+
+@pytest.mark.parametrize("package", ["pyinstaller", "pyinstaller-hooks-contrib", "packaging"])
+@pytest.mark.parametrize("title", [TITLE, RELEASELESS])
+def test_code_bundled_into_the_binary_releases(tmp_path: Path, package: str, title: str) -> None:
+    assert subject(tmp_path, title, lock(**{package: "2"})) == TITLE
+
+
+def test_a_build_only_dependency_of_the_bundler_does_not_release(tmp_path: Path) -> None:
+    assert subject(tmp_path, TITLE, lock(altgraph="2")) == RELEASELESS
 
 
 def test_a_lock_without_the_project_is_an_error(tmp_path: Path) -> None:
