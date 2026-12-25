@@ -9,16 +9,13 @@ matches your system; none of them need any of the others.
 paru -S movie-planner
 ```
 
-An AUR helper (`paru`, `yay`, or similar) is the easiest path — two of
-`movie-planner`'s dependencies (`python-questionary`, `python-click-man`)
-are themselves AUR-only, and a bare `makepkg -si` can't resolve those on
-its own. Without a helper, build them first:
+An AUR helper (`paru`, `yay`, or similar) is the easiest path, because
+`movie-planner`'s build dependency `python-click-man` is AUR-only and a bare
+`makepkg -si` can't resolve it. Without a helper, build it first:
 
 ```sh
-for pkg in python-questionary python-click-man; do
-  git clone "https://aur.archlinux.org/$pkg.git"
-  (cd "$pkg" && makepkg -si)
-done
+git clone https://aur.archlinux.org/python-click-man.git
+(cd python-click-man && makepkg -si)
 git clone https://aur.archlinux.org/movie-planner.git
 cd movie-planner
 makepkg -si

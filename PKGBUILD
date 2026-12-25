@@ -25,7 +25,6 @@ depends=(
   'python-caldav'
   'python-httpx'
   'python-icalendar'
-  'python-questionary'
   'python-rapidfuzz'
   'python-tomlkit'
   'python-typer'

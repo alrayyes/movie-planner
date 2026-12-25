@@ -135,7 +135,6 @@
             caldav
             httpx
             icalendar
-            questionary
             rapidfuzz
             tomlkit
             typer
