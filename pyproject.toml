@@ -21,7 +21,6 @@ dependencies = [
   "caldav==3.7.0",
   "httpx==0.29.0",
   "icalendar==7.3.3",
-  "questionary==2.1.1",
   "rapidfuzz==4.0.1",
   "tomlkit==0.15.3",
   "typer==0.29.5",
