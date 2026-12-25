@@ -11,6 +11,10 @@ version: 2
 
 updates:
   - package-ecosystem: uv
+    # Version updates cover direct dependencies only by default, which
+    # leaves the transitive ones to age until an advisory names them.
+    allow:
+      - dependency-type: all
     directory: /
     schedule:
       interval: weekly
@@ -26,6 +30,8 @@ updates:
       # any other fix does. github-actions below stays ci: — it changes the
       # pipeline, not the artifact.
       prefix: fix
+      # Development dependencies never ship, so their bumps must not release.
+      prefix-development: chore
       include: scope
     groups:
       python-dependencies:
