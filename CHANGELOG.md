@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.37.17](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.16...movie-planner-v1.37.17) (2026-12-25)
+
+
+### Bug Fixes
+
+* **deps:** bump libcst from 1.9.0 to 1.10.0 in the python-dependencies group across 1 directory ([#578](https://github.com/alrayyes/movie-planner/issues/578)) ([9dec271](https://github.com/alrayyes/movie-planner/commit/9dec271c587024c268f78e9da36ead0f0bad8213))
+* **deps:** bump python-dateutil from 2.9.0.post0 to 4.0.0 ([#577](https://github.com/alrayyes/movie-planner/issues/577)) ([6cda46d](https://github.com/alrayyes/movie-planner/commit/6cda46d91cef73b9ce8f70d95bd08b50961a6656))
+* **deps:** bump the python-dependencies group with 43 updates ([#575](https://github.com/alrayyes/movie-planner/issues/575)) ([7700bbf](https://github.com/alrayyes/movie-planner/commit/7700bbf979e3e34da046528d2ec6fa957a725009))
+
 ## [1.37.16](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.15...movie-planner-v1.37.16) (2026-12-22)
 
 
