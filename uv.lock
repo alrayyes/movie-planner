@@ -880,7 +880,7 @@ wheels = [
 
 [[package]]
 name = "movie-planner"
-version = "1.37.18"
+version = "1.37.19"
 source = { editable = "." }
 dependencies = [
     { name = "caldav" },
