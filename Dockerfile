@@ -28,8 +28,13 @@ FROM builder AS pyinstaller
 # bundles; not part of the slim base image.
 RUN apt-get update && apt-get install -y --no-install-recommends binutils=2.40-2 \
   && rm -rf /var/lib/apt/lists/*
-RUN uv sync --frozen --no-editable && \
-  uv run pyinstaller --onefile --name movie-planner --distpath /dist /opt/venv/bin/movie-planner
+# No development dependencies: PyInstaller follows optional imports, so any
+# tool installed here can end up in the binary. --no-sync stops uv run putting
+# them back. PyInstaller itself depends on setuptools, which nothing at runtime
+# does: left in, its vendored copies stand in for optional imports.
+RUN uv sync --frozen --no-editable --no-dev --group build && \
+  uv run --no-sync pyinstaller --onefile --exclude-module setuptools \
+    --name movie-planner --distpath /dist /opt/venv/bin/movie-planner
 
 # Its own image, sharing no runtime container with movie-planner's own -
 # separate credentials, separate mounted config, separate least-privilege

@@ -893,6 +893,9 @@ dependencies = [
 ]
 
 [package.dev-dependencies]
+build = [
+    { name = "pyinstaller" },
+]
 dev = [
     { name = "bandit" },
     { name = "click-man" },
@@ -922,6 +925,7 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
+build = [{ name = "pyinstaller", specifier = "==6.22.3" }]
 dev = [
     { name = "bandit", specifier = "==1.9.4" },
     { name = "click-man", specifier = "==0.6.0" },

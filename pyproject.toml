@@ -32,13 +32,13 @@ scripts.pathe-translate = "movie_planner.mail_import.pathe_translate:main"
 
 [dependency-groups]
 dev = [
+  { include-group = "build" },
   "bandit==1.9.4",
   "click-man==0.6.0",
   "jsonschema==4.26",
   "mutmut==3.10.0",
   "mypy==2.5.0",
   "pip-audit==2.10.1",
-  "pyinstaller==6.22.3",
   "pyproject-fmt==2.31.6",
   "pytest==9.2.0",
   "pytest-cov==7.1",
@@ -46,6 +46,11 @@ dev = [
   "testcontainers==4.15",
   "types-jsonschema==4.26.0.20261220",
   "vulture==2.16",
+]
+# What the Dockerfile's pyinstaller stage installs on top of the runtime
+# dependencies. Anything else there ends up inside the released binary.
+build = [
+  "pyinstaller==6.22.3",
 ]
 
 [tool.ruff]

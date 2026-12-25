@@ -24,3 +24,13 @@ docker build --target pyinstaller -t movie-planner:pyinstaller-build .
 container=$(docker create movie-planner:pyinstaller-build)
 docker cp "$container:/dist/movie-planner" dist-pyinstaller/movie-planner
 docker rm "$container" >/dev/null
+
+# The binary must hold what it runs on, not what it's developed with. The
+# listing has to name the CLI itself, or an empty one would pass.
+listing=$(docker run --rm movie-planner:pyinstaller-build \
+  /opt/venv/bin/pyi-archive_viewer --list --recursive --brief /dist/movie-planner)
+grep -qx ' movie_planner\.cli' <<<"$listing"
+if grep -E '^ (_pytest|mypy|setuptools)([./]|$)' <<<"$listing"; then
+  echo "the binary holds development tools (listed above)" >&2
+  exit 1
+fi
