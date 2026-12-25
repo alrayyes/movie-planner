@@ -47,7 +47,7 @@ RUN useradd --create-home --uid 1000 pathemailimport
 COPY --from=builder --chown=pathemailimport:pathemailimport /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
-USER pathemailimport
+USER 1000:1000
 WORKDIR /home/pathemailimport
 ENTRYPOINT ["pathe-mail-import"]
 
@@ -57,6 +57,6 @@ RUN useradd --create-home --uid 1000 movieplanner
 COPY --from=builder --chown=movieplanner:movieplanner /opt/venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
-USER movieplanner
+USER 1000:1000
 WORKDIR /home/movieplanner
 ENTRYPOINT ["movie-planner"]
