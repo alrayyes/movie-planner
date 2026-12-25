@@ -30,6 +30,8 @@ updates:
       # any other fix does. github-actions below stays ci: — it changes the
       # pipeline, not the artifact.
       prefix: fix
+      # Development dependencies never ship, so their bumps must not release.
+      prefix-development: chore
       include: scope
     groups:
       python-dependencies:
