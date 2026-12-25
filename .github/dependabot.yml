@@ -30,7 +30,8 @@ updates:
       # any other fix does. github-actions below stays ci: — it changes the
       # pipeline, not the artifact.
       prefix: fix
-      # Development dependencies never ship, so their bumps must not release.
+      # Development dependencies don't ship, so their bumps don't release. The
+      # exceptions, inside the binary, are listed in scripts/squash-subject.py.
       prefix-development: chore
       include: scope
     groups:
