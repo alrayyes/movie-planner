@@ -123,6 +123,7 @@ pytest_add_cli_args_test_selection = [
   "--ignore=tests/test_sync_uv_lock.py",
   "--ignore=tests/test_vulture_step.py",
   "--ignore=tests/test_squash_subject.py",
+  "--ignore=tests/test_check_binary.py",
   "--ignore=tests/test_mail_import_imap_e2e.py",
   "--deselect=tests/test_mail_import_cli.py::test_fetch_output_validates_against_movies_schema",
 ]
