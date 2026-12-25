@@ -71,10 +71,14 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
 
+  # The tool image pins live in docker/, not .github/: only the github-actions
+  # ecosystem may write under .github/, so GitHub refuses a docker pull request
+  # there with a 400 (dependabot/dependabot-core#15237).
+  #
   # The stub Dockerfile that pins Vale for scripts/vale.sh. ci: because it
   # changes the pipeline, not what ships.
   - package-ecosystem: docker
-    directory: /.github/vale
+    directory: /docker/vale
     schedule:
       interval: weekly
     commit-message:
@@ -94,7 +98,7 @@ updates:
   # The stub Dockerfiles that pin ltex-cli-plus and hadolint for the hook and CI
   # scripts. ci: because they change the pipeline, not what ships.
   - package-ecosystem: docker
-    directory: /.github/ltex
+    directory: /docker/ltex
     schedule:
       interval: weekly
     commit-message:
@@ -109,7 +113,7 @@ updates:
         update-types: [major]
 
   - package-ecosystem: docker
-    directory: /.github/hadolint
+    directory: /docker/hadolint
     schedule:
       interval: weekly
     commit-message:

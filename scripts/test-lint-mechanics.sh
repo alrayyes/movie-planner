@@ -3,7 +3,7 @@
 # Markdown it is given when the pre-push hook passes the pushed files, so a push
 # that changed one document doesn't start a JVM over all of them. A fake docker
 # on PATH records what it was handed. The tool comes from the image pinned in
-# .github/ltex/Dockerfile and from nowhere else: no host binary, no download.
+# docker/ltex/Dockerfile and from nowhere else: no host binary, no download.
 # The hook's glob and the pins are checked statically.
 set -euo pipefail
 
@@ -18,9 +18,9 @@ fail() {
 }
 
 export HOME="$tmp/home" XDG_CACHE_HOME="$tmp/home/.cache"
-mkdir -p "$HOME" "$tmp/bin" "$tmp/repo/scripts" "$tmp/repo/.github/ltex"
+mkdir -p "$HOME" "$tmp/bin" "$tmp/repo/scripts" "$tmp/repo/docker/ltex"
 cp "${SCRIPT:-$root/scripts/lint-mechanics.sh}" "$tmp/repo/scripts/lint-mechanics.sh"
-cp "$root/.github/ltex/Dockerfile" "$tmp/repo/.github/ltex/Dockerfile"
+cp "$root/docker/ltex/Dockerfile" "$tmp/repo/docker/ltex/Dockerfile"
 # The fake records the whole command line, then the files after the image
 # (everything past the image that is not a --flag), and exits as told.
 cat >"$tmp/bin/docker" <<FAKE
@@ -74,7 +74,7 @@ run CHANGELOG.md >/dev/null
 
 # The pinned image, as the user, with the real working directory mounted.
 run >/dev/null
-pin=$(sed -n 's/^FROM //p' .github/ltex/Dockerfile)
+pin=$(sed -n 's/^FROM //p' docker/ltex/Dockerfile)
 case "$pin" in *:*@sha256:*) ;; *) fail "the Dockerfile pin is not tag and digest: $pin" ;; esac
 grep -Fxq -- "$pin" "$tmp/argv" || fail "docker was not run with the pinned image"
 grep -Fxq -- "$(id -u):$(id -g)" "$tmp/argv" || fail "docker was not run as the host user"
@@ -113,7 +113,7 @@ for word in 'command -v ltex' curl 'tar ' JAVA_HOME; do
 done
 
 # One pin each, in a Dockerfile Dependabot moves; hooks and CI read it.
-hl=$(sed -n 's/^FROM //p' .github/hadolint/Dockerfile)
+hl=$(sed -n 's/^FROM //p' docker/hadolint/Dockerfile)
 case "$hl" in hadolint/hadolint:*@sha256:*) ;; *) fail "the hadolint pin is not tag and digest: $hl" ;; esac
 for f in lefthook.yml .github/workflows/*.yml scripts/*.sh; do
   case "$f" in scripts/test-lint-mechanics.sh) continue ;; esac
@@ -123,7 +123,7 @@ grep -Fq 'scripts/hadolint.sh' lefthook.yml || fail "lefthook does not run hadol
 grep -Fq 'scripts/hadolint.sh' .github/workflows/ci.yml || fail "CI does not run hadolint from the pinned image"
 ! grep -Eq '^ *container:' .github/workflows/prose.yml || fail "prose.yml runs mechanics in its own container, a second pin"
 grep -Fq 'scripts/lint-mechanics.sh' .github/workflows/prose.yml || fail "CI does not run lint-mechanics.sh"
-grep -Fq '/.github/ltex' .github/dependabot.yml || fail "Dependabot does not watch the ltex pin"
-grep -Fq '/.github/hadolint' .github/dependabot.yml || fail "Dependabot does not watch the hadolint pin"
+grep -Fq '/docker/ltex' .github/dependabot.yml || fail "Dependabot does not watch the ltex pin"
+grep -Fq '/docker/hadolint' .github/dependabot.yml || fail "Dependabot does not watch the hadolint pin"
 
 exit "$failed"

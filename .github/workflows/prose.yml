@@ -17,14 +17,14 @@ on:
       - "**/*.md"
       - .vale.ini
       - .ltex.json
-      - .github/ltex/**
-      - .github/hadolint/**
+      - docker/ltex/**
+      - docker/hadolint/**
       - scripts/hadolint.sh
       - scripts/lint-mechanics.sh
       - scripts/test-lint-mechanics.sh
       - lefthook.yml
       - styles/**
-      - .github/vale/**
+      - docker/vale/**
       - scripts/vale.sh
       - .github/workflows/prose.yml
   pull_request:
@@ -32,14 +32,14 @@ on:
       - "**/*.md"
       - .vale.ini
       - .ltex.json
-      - .github/ltex/**
-      - .github/hadolint/**
+      - docker/ltex/**
+      - docker/hadolint/**
       - scripts/hadolint.sh
       - scripts/lint-mechanics.sh
       - scripts/test-lint-mechanics.sh
       - lefthook.yml
       - styles/**
-      - .github/vale/**
+      - docker/vale/**
       - scripts/vale.sh
       - .github/workflows/prose.yml
   workflow_dispatch:
@@ -54,7 +54,7 @@ concurrency:
 jobs:
   # Mechanics: grammar, spelling, the phonetic article. These have a right
   # answer, so this one fails the build. The ltex-cli-plus image is pinned in
-  # .github/ltex/Dockerfile and run by scripts/lint-mechanics.sh, the same
+  # docker/ltex/Dockerfile and run by scripts/lint-mechanics.sh, the same
   # script the pre-push hook runs.
   mechanics:
     runs-on: ubuntu-24.04

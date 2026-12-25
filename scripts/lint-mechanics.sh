@@ -2,7 +2,7 @@
 # Grammar, spelling and the phonetic article, over the prose this repository
 # owns. The tier with a right answer, so it fails rather than advises.
 #
-# Runs ltex-cli-plus from the image .github/ltex/Dockerfile pins, in the
+# Runs ltex-cli-plus from the image docker/ltex/Dockerfile pins, in the
 # pre-push hook and in CI alike. There is no host-binary tier and no download
 # tier: without Docker the script exits 127 and says so.
 set -uo pipefail
@@ -14,7 +14,7 @@ if ! command -v docker >/dev/null 2>&1; then
   exit 127
 fi
 
-IMAGE=$(sed -n 's/^FROM //p' .github/ltex/Dockerfile)
+IMAGE=$(sed -n 's/^FROM //p' docker/ltex/Dockerfile)
 DIR=$(pwd -P)
 
 # CHANGELOG.md is written by the release job, and OpenSpec's generated
