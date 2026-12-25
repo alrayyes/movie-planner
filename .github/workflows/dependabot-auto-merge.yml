@@ -27,11 +27,38 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      # The squash subject decides whether a release is cut, and Dependabot
+      # titles a development-only transitive uv bump `fix:`. So it's worked out
+      # from uv.lock (scripts/squash-subject.py, taken from the base commit; the
+      # pull request's code is never checked out or run). Auto-merge keeps the
+      # subject it was armed with, so disarm first: a rebase can change the bump.
+      - name: Work out the squash subject
+        id: subject
+        run: |
+          gh pr merge --disable-auto "$PR_URL" || true
+          fetch() {
+            gh api -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GITHUB_REPOSITORY/contents/$1?ref=$2" > "$RUNNER_TEMP/$3"
+          }
+          fetch scripts/squash-subject.py "$BASE_SHA" squash-subject.py
+          fetch uv.lock "$BASE_SHA" base.lock
+          fetch uv.lock "$HEAD_SHA" head.lock
+          subject=$(python3 -I "$RUNNER_TEMP/squash-subject.py" "$TITLE" "$RUNNER_TEMP/base.lock" "$RUNNER_TEMP/head.lock")
+          echo "subject=$subject (#$NUMBER)" >> "$GITHUB_OUTPUT"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       # ci.yml is the gate; this only arms the merge and lets GitHub wait
       # for that gate itself, rather than polling it from inside the job.
       # Every update type, majors included: the required checks are the gate, and --auto holds the pull request until they pass.
       - name: Enable auto-merge
-        run: gh pr merge --auto --squash "$PR_URL"
+        run: gh pr merge --auto --squash --subject "$SUBJECT" "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
+          SUBJECT: ${{ steps.subject.outputs.subject }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
