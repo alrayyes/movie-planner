@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.19](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.18...movie-planner-v1.37.19) (2026-12-25)
+
+
+### Bug Fixes
+
+* drop the unused questionary dependency ([#595](https://github.com/alrayyes/movie-planner/issues/595)) ([f143ea7](https://github.com/alrayyes/movie-planner/commit/f143ea7b939305bd5c91b0615ca1b6ab69f3952b)), refs [#594](https://github.com/alrayyes/movie-planner/issues/594)
+
 ## [1.37.18](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.17...movie-planner-v1.37.18) (2026-12-25)
 
 
