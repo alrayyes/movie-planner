@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 import httpx
 
+from movie_planner.http_status import raise_for_status
 from movie_planner.store import Entry, Store
 from movie_planner.user_agent import USER_AGENT_HEADER
 
@@ -211,7 +212,7 @@ class OmdbClient:
         # never something --verbose should print.
         logger.debug("OMDb request: %s", {k: v for k, v in params.items() if k != "apikey"})
         response = self._http.get("/", params=params)
-        response.raise_for_status()
+        raise_for_status(response)
         data = response.json()
 
         if data.get("Response") == "False":

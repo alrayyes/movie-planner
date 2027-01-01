@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 import httpx
 
+from movie_planner.http_status import raise_for_status
 from movie_planner.user_agent import USER_AGENT_HEADER
 
 logger = logging.getLogger(__name__)
@@ -133,7 +134,7 @@ class TmdbClient:
             f"find/{imdb_id}",
             params={"api_key": self._api_key, "external_source": "imdb_id"},
         )
-        response.raise_for_status()
+        raise_for_status(response)
         movie_results = response.json().get("movie_results") or []
         if not movie_results:
             logger.debug("TMDb find response: no movie match for imdb_id=%s", imdb_id)
@@ -152,7 +153,7 @@ class TmdbClient:
                 "append_to_response": "credits,videos,release_dates,keywords",
             },
         )
-        response.raise_for_status()
+        raise_for_status(response)
         data = response.json()
         details = TmdbMovieDetails(
             trailer_url=_trailer_url(data.get("videos", {}).get("results", [])),
