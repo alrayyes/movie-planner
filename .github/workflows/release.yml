@@ -10,18 +10,11 @@ name: release
 on:
   push:
     branches: [main]
-  # A merge performed with the default GITHUB_TOKEN — which is what
-  # arms *-auto-merge.yml's `gh pr merge --auto` — never fires this
-  # workflow's own `push` trigger: GitHub suppresses events caused by
-  # GITHUB_TOKEN specifically to stop recursive runs, and that
-  # suppression covers the merge commit an auto-merged PR produces,
-  # not just a workflow's own direct push. Confirmed live: merging the
-  # release-please PR for 0.6.0 via auto-merge landed the commit on
-  # main with zero check-runs and zero statuses — this workflow simply
-  # never ran. Fixed by giving release-please-action and
-  # release-auto-merge.yml's merge step RELEASE_TOKEN (a real-identity
-  # PAT) instead of GITHUB_TOKEN; workflow_dispatch stays as a manual
-  # recovery trigger regardless.
+  # A merge made with the default GITHUB_TOKEN never fires this push trigger:
+  # GitHub suppresses events that token causes, to stop recursive runs.
+  # Confirmed live: the release pull request for 0.6.0 landed on main with no
+  # check runs at all. The auto-merge workflows use RELEASE_TOKEN for that
+  # reason; workflow_dispatch stays as a manual recovery trigger.
   workflow_dispatch:
 
 permissions:
