@@ -59,11 +59,14 @@ package bundles everything it depends on.
 
 Download the `.rpm` from the
 [latest release](https://github.com/alrayyes/movie-planner/releases/latest)
-and install it:
+and install it. The package isn't signed, and Fedora 45 and later refuse an
+unsigned package, so check its build provenance first and then tell `rpm` to
+skip the signature check:
 
 ```sh
 curl -LO https://github.com/alrayyes/movie-planner/releases/latest/download/movie-planner-VERSION-1.x86_64.rpm
-sudo rpm -i movie-planner-VERSION-1.x86_64.rpm
+gh attestation verify movie-planner-VERSION-1.x86_64.rpm --repo alrayyes/movie-planner
+sudo rpm -i --nosignature movie-planner-VERSION-1.x86_64.rpm
 ```
 
 Replace `VERSION` with the version you downloaded. Same as the `.deb`:
