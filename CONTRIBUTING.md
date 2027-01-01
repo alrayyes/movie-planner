@@ -69,6 +69,7 @@ uv run ruff format         # the formatter; add --check for the check-only form
 uv run mypy                # strict type checking, src/ and tests/
 uv run bandit -r src/movie_planner   # static security scan
 uv run mutmut run          # mutation testing, then `uv run mutmut results`
+uv run python scripts/help-screenshot.py   # redraw the README screenshot
 
 bun run format:check       # biome format, add --write to fix
 bun run lint:md
