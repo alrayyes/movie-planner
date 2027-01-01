@@ -877,6 +877,41 @@ def test_update_sets_notes(config_path: Path, calendar: FakeCalendar, no_omdb_ma
     store.close()
 
 
+@pytest.mark.parametrize(("value", "expected"), [("4DX", "4DX"), ("", None)])
+def test_update_sets_and_clears_the_room_type(
+    config_path: Path,
+    calendar: FakeCalendar,
+    no_omdb_match: None,
+    value: str,
+    expected: str | None,
+) -> None:
+    logged = runner.invoke(
+        app,
+        [
+            "--config",
+            str(config_path),
+            "log",
+            "--title",
+            "Dune",
+            "--date",
+            "2026-01-01",
+            "--medium",
+            "cinema",
+            "--room-type",
+            "IMAX",
+        ],
+    )
+    assert logged.exit_code == 0, logged.output
+
+    result = runner.invoke(app, ["--config", str(config_path), "update", "1", "--room-type", value])
+
+    assert result.exit_code == 0, result.output
+    store = _store(config_path)
+    (entry,) = store.list_entries()
+    assert entry.room_type == expected
+    store.close()
+
+
 # --- list ---
 
 

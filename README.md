@@ -122,6 +122,7 @@ uv run movie-planner show 3
 uv run movie-planner show 3 --json
 uv run movie-planner update 3 --title "Dune Part Two"
 uv run movie-planner update 3 --refresh-metadata
+uv run movie-planner update 3 --room-type "Dolby Cinema"
 uv run movie-planner delete 3
 uv run movie-planner purge
 uv run movie-planner purge --yes

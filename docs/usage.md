@@ -40,6 +40,14 @@ else, or with no poster available, `show` just skips the image. Kitty
 only renders a poster that's already PNG — OMDb's usual JPEG posters
 render on iTerm2/WezTerm only. No Sixel support.
 
+## Room type
+
+`--room-type` on `log` or `update` records the kind of room a viewing was
+in, such as `IMAX`, `Dolby Cinema` or `4DX`. It's free text, so write
+whatever the cinema calls it. `update --room-type ""` clears it. The value
+shows up in `show`, is shared through the calendar event and survives
+`export` and `import`.
+
 ## `--json` output
 
 `--json` on `list` or `show` prints every field movie-planner stores for

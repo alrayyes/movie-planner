@@ -798,6 +798,10 @@ def log(
             "changes nothing else about the entry."
         ),
     ] = None,
+    room_type: Annotated[
+        str | None,
+        typer.Option(help="Kind of room, as free text (for example IMAX, Dolby Cinema, 4DX)."),
+    ] = None,
     no_metadata: Annotated[
         bool,
         typer.Option(
@@ -890,6 +894,9 @@ def log(
 
         if notes:
             entry = store.update_entry(entry.id, notes=notes)
+
+        if room_type:
+            entry = store.update_entry(entry.id, room_type=room_type)
 
         entry = _finalize_entry(
             cfg, store, entry, fetch_metadata=not no_metadata, importer="log", imdb_id=imdb_id
@@ -1316,6 +1323,10 @@ def update(
     notes: Annotated[
         str | None, typer.Option(help="New notes. Omit to leave the current notes unchanged.")
     ] = None,
+    room_type: Annotated[
+        str | None,
+        typer.Option(help='New room type. Omit to leave it unchanged, pass "" to clear it.'),
+    ] = None,
     refresh_metadata: Annotated[
         bool,
         typer.Option(
@@ -1363,6 +1374,7 @@ def update(
             if letterboxd_rating is not None
             else current.letterboxd_rating,
             notes=notes if notes is not None else current.notes,
+            room_type=room_type or None if room_type is not None else current.room_type,
         )
 
         # A corrected match is a different question for OMDb, so an earlier
@@ -2285,6 +2297,7 @@ def _apply_new_candidate(store: Store, parsed: ParsedEvent) -> None:
         genre=parsed.genre,
         release_year=parsed.release_year,
         poster_url=parsed.poster_url,
+        room_type=parsed.room_type,
     )
 
 
@@ -2305,6 +2318,7 @@ def _apply_changed_candidate(store: Store, candidate: ChangedCandidate) -> None:
         poster_url=parsed.poster_url,
         row=parsed.row,
         seat=parsed.seat,
+        room_type=parsed.room_type,
     )
 
 

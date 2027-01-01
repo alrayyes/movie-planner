@@ -114,6 +114,7 @@ _MIGRATED_COLUMNS: tuple[tuple[str, str], ...] = (
     ("source", "TEXT"),
     ("row", "TEXT"),
     ("seat", "TEXT"),
+    ("room_type", "TEXT"),
     ("rated", "TEXT"),
     ("released", "TEXT"),
     ("runtime", "TEXT"),
@@ -273,6 +274,9 @@ class Entry:
     # from a Pathé booking parse, never manually via `log`/`update`.
     row: str | None = None
     seat: str | None = None
+    # The kind of room: free text such as "IMAX" or "Dolby Cinema". None
+    # when unknown, never guessed. The web app shares it as X-ROOM-TYPE.
+    room_type: str | None = None
     # The rest of OMDb's response (issue #237) - see MovieRatings in
     # omdb.py for why these don't factor into needs_omdb_fetch.
     rated: str | None = None
@@ -332,6 +336,7 @@ _ENTRY_COLUMNS = (
     "source",
     "row",
     "seat",
+    "room_type",
     "rated",
     "released",
     "runtime",
@@ -388,6 +393,7 @@ def _row_to_entry(row: tuple[Any, ...]) -> Entry:
         source=values["source"],
         row=values["row"],
         seat=values["seat"],
+        room_type=values["room_type"],
         rated=values["rated"],
         released=values["released"],
         runtime=values["runtime"],
@@ -904,6 +910,7 @@ class Store:
         source: str | None = _UNSET,
         row: str | None = _UNSET,
         seat: str | None = _UNSET,
+        room_type: str | None = _UNSET,
         rated: str | None = _UNSET,
         released: str | None = _UNSET,
         runtime: str | None = _UNSET,
@@ -951,6 +958,7 @@ class Store:
             "source": source,
             "row": row,
             "seat": seat,
+            "room_type": room_type,
             "rated": rated,
             "released": released,
             "runtime": runtime,

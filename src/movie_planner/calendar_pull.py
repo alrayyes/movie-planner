@@ -41,6 +41,7 @@ class ParsedEvent:
     poster_url: str | None
     row: str | None
     seat: str | None
+    room_type: str | None = None
 
 
 def _text(vevent: icalendar.Event, name: str) -> str | None:
@@ -159,6 +160,7 @@ def parse_event(ical_text: str) -> ParsedEvent:
         poster_url=_text(vevent, "X-POSTER-URL"),
         row=_text(vevent, "X-ROW"),
         seat=_text(vevent, "X-SEAT"),
+        room_type=_text(vevent, "X-ROOM-TYPE"),
     )
 
 
@@ -213,6 +215,7 @@ def _diff_entry(entry: Entry, parsed: ParsedEvent, venue_name: str | None) -> li
         ("poster_url", entry.poster_url, parsed.poster_url),
         ("row", entry.row, parsed.row),
         ("seat", entry.seat, parsed.seat),
+        ("room_type", entry.room_type, parsed.room_type),
     )
     return [
         FieldDiff(field=name, stored=stored, calendar=calendar_value)

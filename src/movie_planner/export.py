@@ -51,6 +51,7 @@ def entry_to_export_row(
         "source": entry.source,
         "row": entry.row,
         "seat": entry.seat,
+        "room_type": entry.room_type,
         "budget": None if entry.budget is None else str(entry.budget),
         "popularity": None if entry.popularity is None else str(entry.popularity),
     }
