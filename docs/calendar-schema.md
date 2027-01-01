@@ -371,15 +371,20 @@ ever read back or compared: `SUMMARY`, `DTSTART`/`DTEND`, `LOCATION`
 already does, alias resolution included), and the `X-DIRECTOR`/
 `X-ACTORS`/`X-GENRE`/`X-YEAR`/`X-POSTER-URL`/`X-ROW`/`X-SEAT`/
 `X-ROOM-TYPE` properties. So are the web app's `X-NOTES`, `X-SYNOPSIS`,
-`X-AWARDS`, `X-RELEASED`, `X-RATING-*` and `X-LETTERBOXD-*`. One that's
-missing is offered as a clear only when the web app saved the event,
-since that's when it holds every value it kept. A value that's only the
-first line of a longer stored one isn't offered: that's all the web app
-copies. `DESCRIPTION` is never parsed, because that free text has no
-reliable boundary between fields. A candidate new entry's medium (a
-required field with no calendar-side signal at all) is asked for at
-approval time, the same way `log` already asks for it - never guessed
-or defaulted from `LOCATION`'s mere presence.
+`X-AWARDS`, `X-RELEASED`, `X-RATING-*` and `X-LETTERBOXD-*`, but only on
+an event the web app saved last: `X-LAST-MODIFIED-BY:web` and no
+`DESCRIPTION`. A push leaves those properties behind, so after one they
+can be older than the stored value. On such an event a missing one is
+offered as a clear, except a Letterboxd rating with no URL, which the
+web app never had. A value isn't offered when it matches what the web
+app could copy of the stored one: its first line, trimmed. `DESCRIPTION`
+is never parsed, because that free text has no reliable boundary between
+fields.
+
+A candidate new entry's medium (a required field with no calendar-side
+signal at all) is asked for at approval time, the same way `log` already
+asks for it - never guessed or defaulted from `LOCATION`'s mere
+presence.
 
 A structured property missing entirely from an event (row/seat
 especially - see movie-planner-web#294) is shown as the field going to

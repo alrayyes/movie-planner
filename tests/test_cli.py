@@ -5675,7 +5675,7 @@ def test_sync_pull_stores_the_web_apps_notes(
             start_time=None,
             end_time=None,
             venue=None,
-            extra_properties={"X-NOTES": "loved it"},
+            extra_properties={"X-NOTES": "loved it", "X-LAST-MODIFIED-BY": "web"},
         )
     )
 

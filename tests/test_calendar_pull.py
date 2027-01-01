@@ -783,6 +783,9 @@ def _web_entry(store: Store, **values: Any) -> Entry:
     return store.update_entry(entry.id, caldav_uid="uid-web", **values)
 
 
+_SAVED_BY_WEB = {"X-LAST-MODIFIED-BY": "web"}
+
+
 def _web_event(extra: dict[str, str], *, description: str | None = None) -> str:
     return build_vevent(
         uid="uid-web",
@@ -823,7 +826,9 @@ def _diffs(store: Store, ical: str) -> dict[str, tuple[object, object]]:
 def test_a_value_the_web_app_changed_is_offered(store: Store, name: str, field: str) -> None:
     _web_entry(store, **{field: "old"})
 
-    assert _diffs(store, _web_event({name: "new, value"})) == {field: ("old", "new, value")}
+    assert _diffs(store, _web_event(_SAVED_BY_WEB | {name: "new, value"})) == {
+        field: ("old", "new, value")
+    }
 
 
 def test_a_value_cleared_in_the_web_app_is_offered_as_a_clear(store: Store) -> None:
@@ -850,10 +855,58 @@ def test_a_missing_value_is_no_clear_unless_the_web_app_saved_the_event(
     assert _diffs(store, _web_event(extra, description=description)) == {}
 
 
-def test_the_first_line_of_a_longer_value_is_not_offered(store: Store) -> None:
-    _web_entry(store, notes="loved it\nsat too close")
+@pytest.mark.parametrize(
+    ("extra", "description"),
+    [
+        ({"X-LAST-MODIFIED-BY": "cli"}, "Notes: newer"),
+        ({"X-LAST-MODIFIED-BY": "web"}, "Notes: newer"),
+        ({"X-LAST-MODIFIED-BY": "cli"}, None),
+        ({}, None),
+    ],
+)
+def test_a_web_copy_left_behind_by_a_later_push_is_not_offered(
+    store: Store, extra: dict[str, str], description: str | None
+) -> None:
+    _web_entry(store, notes="newer")
 
-    assert _diffs(store, _web_event({"X-NOTES": "loved it"})) == {}
+    ical = _web_event(extra | {"X-NOTES": "old"}, description=description)
+
+    assert _diffs(store, ical) == {}
+
+
+@pytest.mark.parametrize(
+    ("stored", "copied"),
+    [
+        ("loved it\nsat too close", "loved it"),
+        ("loved it \nsat too close", "loved it"),
+        ("  loved it  ", "loved it"),
+        ("\nsat too close", None),
+    ],
+)
+def test_what_the_web_app_could_copy_of_a_value_is_not_offered(
+    store: Store, stored: str, copied: str | None
+) -> None:
+    _web_entry(store, notes=stored)
+    extra = _SAVED_BY_WEB | ({"X-NOTES": copied} if copied else {})
+
+    assert _diffs(store, _web_event(extra)) == {}
+
+
+def test_an_empty_web_value_is_a_clear(store: Store) -> None:
+    _web_entry(store, notes="loved it")
+
+    assert _diffs(store, _web_event(_SAVED_BY_WEB | {"X-NOTES": ""})) == {
+        "notes": ("loved it", None)
+    }
+
+
+def test_the_first_of_a_repeated_web_property_is_read(store: Store) -> None:
+    _web_entry(store, notes="old")
+    ical = _web_event(_SAVED_BY_WEB | {"X-NOTES": "first"}).replace(
+        "END:VEVENT", "X-NOTES:second\r\nEND:VEVENT"
+    )
+
+    assert _diffs(store, ical) == {"notes": ("old", "first")}
 
 
 def test_a_letterboxd_rating_without_a_url_is_not_offered_as_a_clear(store: Store) -> None:

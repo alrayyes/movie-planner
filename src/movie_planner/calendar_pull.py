@@ -27,8 +27,8 @@ class ParsedEvent:
     Ratings, Letterboxd, chain and notes are never reconstructed from
     DESCRIPTION, since that text has no reliable per-field boundary to
     parse. `web` holds what the web app's own properties say about them,
-    by entry field: only fields the event says something about, with
-    None for one cleared there.
+    by entry field, when the web app saved the event last, with None for
+    one it doesn't have.
     """
 
     uid: str
@@ -62,18 +62,22 @@ _WEB_PROPERTIES = {
 
 
 def _web_fields(vevent: icalendar.Event) -> dict[str, str | None]:
-    # The web app removes DESCRIPTION when it saves, and copies every value
-    # in it to its own properties. One that's missing was cleared there.
-    saved_by_web = _text(vevent, "X-LAST-MODIFIED-BY") == "web" and "DESCRIPTION" not in vevent
-    return {
-        name: _text(vevent, prop)
-        for name, prop in _WEB_PROPERTIES.items()
-        if prop in vevent or saved_by_web
-    }
+    """The web app's own values, when it saved the event last.
+
+    It removes DESCRIPTION on a save and copies every value in it to its own
+    properties, so one that's missing was cleared there. A push puts
+    DESCRIPTION back and leaves those properties behind, so after one they
+    can be older than what's stored.
+    """
+    if _text(vevent, "X-LAST-MODIFIED-BY") != "web" or "DESCRIPTION" in vevent:
+        return {}
+    return {name: _text(vevent, prop) or None for name, prop in _WEB_PROPERTIES.items()}
 
 
 def _text(vevent: icalendar.Event, name: str) -> str | None:
     value = vevent.get(name)
+    if isinstance(value, list):
+        value = value[0]
     if value is None:
         return None
     # icalendar unescapes the properties it knows, but not `X-*` ones.
@@ -262,8 +266,8 @@ def _diff_web_fields(entry: Entry, parsed: ParsedEvent) -> list[FieldDiff]:
         stored: str | None = getattr(entry, name)
         if stored == value:
             continue
-        # The web app copies only the first line out of DESCRIPTION.
-        if stored and value and stored.splitlines()[0] == value:
+        # The web app copies only the first line out of DESCRIPTION, trimmed.
+        if stored and value == (stored.split("\n", 1)[0].strip() or None):
             continue
         # DESCRIPTION never carries this one, so the web app never had it.
         if name == "letterboxd_rating" and value is None and not entry.letterboxd_url:
