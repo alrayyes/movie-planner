@@ -56,15 +56,19 @@ line-length = 100
 format.indent-style = "space"
 format.quote-style = "double"
 lint.select = [
-  "B",   # flake8-bugbear
-  "C4",  # flake8-comprehensions
-  "E",   # pycodestyle errors
-  "F",   # pyflakes
-  "I",   # isort
-  "N",   # pep8-naming
-  "SIM", # flake8-simplify
-  "UP",  # pyupgrade
-  "W",   # pycodestyle warnings
+  "B",      # flake8-bugbear
+  "BLE",    # flake8-blind-except
+  "C4",     # flake8-comprehensions
+  "E",      # pycodestyle errors
+  "F",      # pyflakes
+  "G",      # flake8-logging-format
+  "I",      # isort
+  "LOG",    # flake8-logging
+  "N",      # pep8-naming
+  "SIM",    # flake8-simplify
+  "TRY400", # logging.error where the traceback is wanted
+  "UP",     # pyupgrade
+  "W",      # pycodestyle warnings
 ]
 lint.ignore = [
   "E501", # line too long (handled by the formatter)
@@ -134,6 +138,7 @@ pytest_add_cli_args_test_selection = [
   "--ignore=tests/test_dependabot_pins.py",
   "--ignore=tests/test_image_pins.py",
   "--ignore=tests/test_squash_subject.py",
+  "--ignore=tests/test_ruff_config.py",
   "--ignore=tests/test_hook_config.py",
   "--ignore=tests/test_check_binary.py",
   "--ignore=tests/test_mail_import_imap_e2e.py",
