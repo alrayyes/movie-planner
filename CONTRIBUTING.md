@@ -267,6 +267,11 @@ reads the Conventional Commits on `main` and keeps a release pull request
 open with the next version and changelog entry, read from `pyproject.toml`;
 merging that one tags the release. Nobody picks a version by hand.
 
+The release job then commits to `main` twice: `uv.lock`'s recorded version, and
+the version and tarball checksum in `PKGBUILD` (`scripts/sync_pkgbuild.sh`).
+Neither failing stops the release. `flake.nix` reads its version from
+`pyproject.toml`, so it needs no step.
+
 Dependabot titles a transitive `uv` bump `fix:` even when only development
 tooling uses it. `dependabot-auto-merge` reads `uv.lock` before and after
 (`scripts/squash-subject.py`) and squashes those as `chore(deps-dev):`, so they
