@@ -261,20 +261,18 @@ def test_load_config_runs_password_command(tmp_path: Path) -> None:
     assert config.source.password == "hunter2"
 
 
-def test_load_config_rejects_both_password_and_password_command(tmp_path: Path) -> None:
+def test_a_password_command_wins_over_a_written_password(tmp_path: Path) -> None:
     config_path = tmp_path / "config.toml"
     config_path.write_text(
         IMAP_CONFIG.replace(
-            'password = "hunter2"', 'password = "hunter2"\npassword_command = "printf hunter2"'
+            'password = "hunter2"', 'password = "stale"\npassword_command = "printf fresh"'
         )
     )
 
-    with pytest.raises(MailConfigError) as exc_info:
-        load_config(config_path)
+    source = load_config(config_path).source
 
-    assert str(exc_info.value) == (
-        "config sets both 'imap.password' and 'imap.password_command' - use only one"
-    )
+    assert isinstance(source, ImapSource)
+    assert source.password == "fresh"
 
 
 def test_load_config_missing_password_names_both_options(tmp_path: Path) -> None:

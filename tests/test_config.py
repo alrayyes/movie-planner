@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from movie_planner.config import ConfigError, default_config_path, load_config
+from movie_planner.config import Config, ConfigError, default_config_path, load_config
 
 VALID_CONFIG = """
 [caldav]
@@ -152,7 +152,6 @@ def test_load_config_section_not_a_table_raises_clear_error(tmp_path: Path) -> N
     [
         ("url = ", "caldav.url"),
         ("username = ", "caldav.username"),
-        ("api_key = ", "omdb.api_key"),
         ("db_path = ", "storage.db_path"),
     ],
 )
@@ -225,21 +224,12 @@ def test_load_config_password_command_strips_one_trailing_newline(tmp_path: Path
     assert config.caldav_password == "hunter2"
 
 
-def test_load_config_rejects_both_password_and_password_command(tmp_path: Path) -> None:
-    config_path = tmp_path / "config.toml"
-    config_path.write_text(
-        PASSWORD_COMMAND_CONFIG.replace(
-            'password_command = "printf hunter2"',
-            'password_command = "printf hunter2"\npassword = "hunter2"',
-        )
+def test_a_password_command_wins_over_a_written_password(tmp_path: Path) -> None:
+    text = VALID_CONFIG.replace(
+        'password = "hunter2"', 'password = "stale"\npassword_command = "printf fresh"'
     )
 
-    with pytest.raises(ConfigError) as exc_info:
-        load_config(config_path)
-
-    assert str(exc_info.value) == (
-        "config sets both 'caldav.password' and 'caldav.password_command' - use only one"
-    )
+    assert _load(tmp_path, text).caldav_password == "fresh"
 
 
 def test_load_config_missing_password_names_both_options(tmp_path: Path) -> None:
@@ -274,3 +264,55 @@ def test_load_config_password_command_failure_raises_clear_error(tmp_path: Path)
 
     with pytest.raises(ConfigError, match="password_command"):
         load_config(config_path)
+
+
+def _load(tmp_path: Path, text: str) -> Config:
+    config_path = tmp_path / "config.toml"
+    config_path.write_text(text)
+    return load_config(config_path)
+
+
+def test_load_config_reads_the_omdb_key_from_a_command(tmp_path: Path) -> None:
+    text = VALID_CONFIG.replace('api_key = "abc123"', 'api_key_command = "printf from-command"')
+
+    assert _load(tmp_path, text).omdb_api_key == "from-command"
+
+
+def test_load_config_reads_the_tmdb_key_from_a_command(tmp_path: Path) -> None:
+    text = VALID_CONFIG + '\n[tmdb]\napi_key_command = "printf tmdb-from-command"\n'
+
+    assert _load(tmp_path, text).tmdb_api_key == "tmdb-from-command"
+
+
+def test_an_api_key_command_wins_over_a_written_key(tmp_path: Path) -> None:
+    text = VALID_CONFIG.replace(
+        'api_key = "abc123"', 'api_key = "abc123"\napi_key_command = "printf from-command"'
+    )
+
+    assert _load(tmp_path, text).omdb_api_key == "from-command"
+
+
+def test_a_failing_api_key_command_names_the_setting(tmp_path: Path) -> None:
+    text = VALID_CONFIG.replace('api_key = "abc123"', 'api_key_command = "false"')
+
+    with pytest.raises(ConfigError, match=r"^omdb\.api_key_command failed: "):
+        _load(tmp_path, text)
+
+
+@pytest.mark.parametrize("command", ["", "printf 'unclosed"])
+def test_a_command_that_cannot_be_parsed_is_a_config_error(tmp_path: Path, command: str) -> None:
+    text = VALID_CONFIG.replace('api_key = "abc123"', f'api_key_command = "{command}"')
+
+    with pytest.raises(ConfigError, match=r"^omdb\.api_key_command failed: "):
+        _load(tmp_path, text)
+
+
+def test_load_config_without_any_omdb_key_names_both_options(tmp_path: Path) -> None:
+    text = VALID_CONFIG.replace('api_key = "abc123"', "")
+
+    with pytest.raises(ConfigError) as exc_info:
+        _load(tmp_path, text)
+
+    assert str(exc_info.value) == (
+        "config is missing required key 'omdb.api_key' (or 'omdb.api_key_command')"
+    )

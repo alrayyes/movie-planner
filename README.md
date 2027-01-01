@@ -198,9 +198,16 @@ section without disturbing the other's. An older config file with
 wrapper) still loads exactly as before — nothing to migrate for an
 existing setup.
 
-Instead of `caldav.password` in plain text, `caldav.password_command` runs
-a command and uses its stdout as the password — a password manager CLI, for
-example. Set only one of the two.
+No secret has to sit in the file. `caldav.password_command`,
+`omdb.api_key_command` and `tmdb.api_key_command` each run a command and use
+the first line it prints, from a password manager CLI for example:
+
+```toml
+[movie_planner.omdb]
+api_key_command = "pass show omdb/api-key"
+```
+
+If a setting and its `_command` are both there, the command wins.
 
 Every setting except the CalDAV password can also be set as a flag
 (`--caldav-url`, `--caldav-username`, `--omdb-api-key`, `--tmdb-api-key`,

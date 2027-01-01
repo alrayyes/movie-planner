@@ -5,13 +5,11 @@ movie-planner's own CalDAV credential already uses.
 """
 
 import os
-import shlex
-
-# password_command intentionally shells out, same as movie_planner.config.
-import subprocess  # nosec B404
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+
+from movie_planner.secret_value import read_secret
 
 
 class MailConfigError(Exception):
@@ -77,31 +75,12 @@ def _require_table(data: dict[str, object], key: str) -> dict[str, object]:
 
 
 def _resolve_password(imap: dict[str, object]) -> str:
-    has_password = "password" in imap
-    has_command = "password_command" in imap
-
-    if has_password and has_command:
+    password = read_secret(imap, "password", "imap.password", MailConfigError)
+    if password is None:
         raise MailConfigError(
-            "config sets both 'imap.password' and 'imap.password_command' - use only one"
+            "config is missing required key 'imap.password' (or 'imap.password_command')"
         )
-    if has_command:
-        command = str(imap["password_command"])
-        try:
-            # No shell=True; command is user-configured, not untrusted input.
-            result = subprocess.run(  # nosec B603
-                shlex.split(command),
-                capture_output=True,
-                text=True,
-                check=True,
-            )
-        except (OSError, subprocess.CalledProcessError) as e:
-            raise MailConfigError(f"imap.password_command failed: {e}") from e
-        return result.stdout.splitlines()[0] if result.stdout.splitlines() else ""
-    if has_password:
-        return str(imap["password"])
-    raise MailConfigError(
-        "config is missing required key 'imap.password' (or 'imap.password_command')"
-    )
+    return password
 
 
 def _load_source(data: dict[str, object]) -> ImapSource | MboxSource | MaildirSource:
