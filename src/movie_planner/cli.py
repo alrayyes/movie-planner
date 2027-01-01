@@ -2391,4 +2391,4 @@ def sync_pull(ctx: typer.Context) -> None:
 
 
 def main() -> None:
-    run(app, hint="run again with --debug")
+    run(app, hint="run movie-planner --debug <command>")

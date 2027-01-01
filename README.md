@@ -239,8 +239,9 @@ Logged 'Dune' and synced it to the calendar.
 
 ### When something fails
 
-An unexpected error prints as one sentence on stderr and exits non-zero. Add
-`--debug` (or set `$MOVIE_PLANNER_DEBUG=1`) to see the traceback instead.
+An unexpected error prints as one sentence on stderr and exits non-zero. Run
+`movie-planner --debug <command>`, or set `$MOVIE_PLANNER_DEBUG=1`, to see the
+traceback instead.
 `pathe-mail-import` and `pathe-translate` read the variable, but have no flag.
 
 ## Import examples

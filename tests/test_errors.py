@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 import movie_planner
-from movie_planner import errors, main
+from movie_planner import cli, errors, main
 from movie_planner.errors import MoviePlannerError, run
 
 
@@ -107,7 +107,7 @@ def test_the_command_reports_one_sentence(
 
     assert exit_info.value.code == 1
     assert capsys.readouterr().err == (
-        "Error: RuntimeError: boom; run again with --debug to see the traceback.\n"
+        "Error: RuntimeError: boom; run movie-planner --debug <command> to see the traceback.\n"
     )
 
 
@@ -189,3 +189,15 @@ def test_bad_envelope_json_is_reported_on_stderr(
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err.startswith("pathe-translate: invalid envelope JSON on stdin: ")
+
+
+def test_the_hint_puts_debug_where_it_is_accepted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # `movie-planner list --debug` is a usage error: the flag goes first.
+    seen: list[str] = []
+    monkeypatch.setattr(cli, "run", lambda command, *, hint: seen.append(hint))
+
+    cli.main()
+
+    assert seen == ["run movie-planner --debug <command>"]
