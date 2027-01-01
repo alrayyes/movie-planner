@@ -21,6 +21,7 @@ import sys
 from datetime import datetime
 from typing import Any
 
+from movie_planner.errors import run
 from movie_planner.pathe import PatheEmailParseError, parse_pathe_email
 
 
@@ -49,7 +50,11 @@ def _row_from_envelope(envelope: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> None:
-    any_unrecognized = False
+    run(_translate, hint="set MOVIE_PLANNER_DEBUG=1")
+
+
+def _translate() -> None:
+    exit_code = 0
 
     for line in sys.stdin:
         line = line.strip()
@@ -60,24 +65,23 @@ def main() -> None:
             envelope = json.loads(line)
         except json.JSONDecodeError as e:
             print(f"pathe-translate: invalid envelope JSON on stdin: {e}", file=sys.stderr)
-            any_unrecognized = True
+            exit_code = 1
             continue
 
         try:
             row = _row_from_envelope(envelope)
         except PatheEmailParseError as e:
             print(f"pathe-translate: {e}", file=sys.stderr)
-            any_unrecognized = True
+            exit_code = 1
             continue
         except (KeyError, TypeError) as e:
             print(f"pathe-translate: envelope missing expected field: {e}", file=sys.stderr)
-            any_unrecognized = True
+            exit_code = 1
             continue
 
         print(json.dumps(row))
 
-    if any_unrecognized:
-        sys.exit(1)
+    sys.exit(exit_code)
 
 
 if __name__ == "__main__":

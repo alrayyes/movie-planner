@@ -15,8 +15,10 @@ from datetime import datetime
 from html import unescape
 from typing import Protocol
 
+from movie_planner.errors import MoviePlannerError
 
-class MailFetchError(Exception):
+
+class MailFetchError(MoviePlannerError):
     """Raised when connecting to or reading a configured mail source
     fails, or a fetched message can't be turned into an envelope. The
     message is shown to the user as-is.

@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from movie_planner.duplicates import find_duplicate
+from movie_planner.errors import MoviePlannerError
 from movie_planner.extra_fields import EXTRA_TEXT_FIELDS
 from movie_planner.store import Entry, Store, Venue
 
@@ -204,7 +205,7 @@ def parse_json_text(text: str) -> list[ParsedRow]:
     return [_row_from_dict(i, raw) for i, raw in enumerate(rows, start=1)]
 
 
-class MediumRequiredError(ValueError):
+class MediumRequiredError(MoviePlannerError, ValueError):
     """The file can't say where it was watched, and no `--medium` was given."""
 
 

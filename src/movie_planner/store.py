@@ -10,6 +10,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from movie_planner.errors import MoviePlannerError
 from movie_planner.venue_locations import KNOWN_VENUE_LOCATIONS, VenueLocation
 
 _UNSET: Any = object()
@@ -168,7 +169,7 @@ _MIGRATED_VENUE_COLUMNS: tuple[tuple[str, str], ...] = (
 )
 
 
-class StoreError(Exception):
+class StoreError(MoviePlannerError):
     """Raised for a store-level constraint violation - a duplicate name,
     removing a medium/venue still referenced by an entry, or looking up an
     entry that doesn't exist. The message is shown to the user as-is.

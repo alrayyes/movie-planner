@@ -237,6 +237,12 @@ BEGIN:VCALENDAR
 Logged 'Dune' and synced it to the calendar.
 ```
 
+### When something fails
+
+An unexpected error prints as one sentence on stderr and exits non-zero. Add
+`--debug` (or set `$MOVIE_PLANNER_DEBUG=1`) to see the traceback instead.
+`pathe-mail-import` and `pathe-translate` read the variable, but have no flag.
+
 ## Import examples
 
 [`examples/`](examples/) has three fictional viewings in CSV and JSON

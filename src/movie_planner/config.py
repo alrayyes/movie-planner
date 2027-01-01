@@ -7,10 +7,11 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
+from movie_planner.errors import MoviePlannerError
 from movie_planner.secret_value import read_secret
 
 
-class ConfigError(Exception):
+class ConfigError(MoviePlannerError):
     """Raised for anything wrong with the config file - missing file,
     invalid TOML, or a missing required key. The message is shown to the
     user as-is, so it names the file and the problem in plain language.
