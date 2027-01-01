@@ -184,8 +184,10 @@ already has, so use `--force` for that.
 
 Sync is otherwise push-only — movie-planner never reads the calendar
 back on its own, and the local SQLite store is the only source of
-truth. See [`calendar-schema.md`](calendar-schema.md) for exactly what
-gets written to the calendar, if something else needs to read it.
+truth. An update keeps what another app added to the event, and warns
+before changing a value on one edited in the web app. See
+[`calendar-schema.md`](calendar-schema.md) for exactly what gets written
+to the calendar, if something else needs to read it.
 
 `sync pull` is the one exception: it fetches every
 event on the calendar and compares it against the local store,
