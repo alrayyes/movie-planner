@@ -72,7 +72,7 @@ port = 1143
 username = "you@example.com"
 password = "..."
 # Or, instead of a plaintext password above, run a command that prints
-# it to stdout (e.g. a password manager) - set only one of the two:
+# it to stdout (e.g. a password manager). The command wins:
 # password_command = "pass show imap/pathe-mail-import"
 
 # [mail_import.mail.mbox]

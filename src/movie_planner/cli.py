@@ -195,7 +195,7 @@ url = "https://baikal.example.com/dav.php/calendars/moviewatcher/movies/"
 username = "moviewatcher"
 password = "..."
 # Or, instead of a plaintext password above, run a command that prints
-# it to stdout (e.g. a password manager) - set only one of the two:
+# it to stdout (e.g. a password manager). The command wins:
 # password_command = "pass show caldav/movie-planner"
 
 [omdb]
@@ -366,7 +366,7 @@ url = "{caldav_url}"
 username = "{caldav_username}"
 password = "..."
 # Or, instead of a plaintext password above, run a command that prints
-# it to stdout (e.g. a password manager) - set only one of the two:
+# it to stdout (e.g. a password manager). The command wins:
 # password_command = "pass show caldav/movie-planner"
 
 [movie_planner.omdb]

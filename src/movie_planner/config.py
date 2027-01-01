@@ -3,13 +3,11 @@ local SQLite database path.
 """
 
 import os
-import shlex
-
-# password_command intentionally shells out.
-import subprocess  # nosec B404
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+
+from movie_planner.secret_value import read_secret
 
 
 class ConfigError(Exception):
@@ -50,32 +48,13 @@ def _require_table(data: dict[str, object], key: str) -> dict[str, object]:
     return value
 
 
-def _resolve_password(caldav: dict[str, object]) -> str:
-    has_password = "password" in caldav
-    has_command = "password_command" in caldav
-
-    if has_password and has_command:
+def _require_secret(table: dict[str, object], key: str, dotted_path: str) -> str:
+    value = read_secret(table, key, dotted_path, ConfigError)
+    if value is None:
         raise ConfigError(
-            "config sets both 'caldav.password' and 'caldav.password_command' - use only one"
+            f"config is missing required key '{dotted_path}' (or '{dotted_path}_command')"
         )
-    if has_command:
-        command = str(caldav["password_command"])
-        try:
-            # No shell=True; command is user-configured, not untrusted input.
-            result = subprocess.run(  # nosec B603
-                shlex.split(command),
-                capture_output=True,
-                text=True,
-                check=True,
-            )
-        except (OSError, subprocess.CalledProcessError) as e:
-            raise ConfigError(f"caldav.password_command failed: {e}") from e
-        return result.stdout.splitlines()[0] if result.stdout.splitlines() else ""
-    if has_password:
-        return str(caldav["password"])
-    raise ConfigError(
-        "config is missing required key 'caldav.password' (or 'caldav.password_command')"
-    )
+    return value
 
 
 def load_config(path: Path | None = None) -> Config:
@@ -105,13 +84,17 @@ def load_config(path: Path | None = None) -> Config:
     # Optional table (issue #236) - a config file with no [tmdb] section
     # at all just means no trailer lookups, not a config error.
     tmdb = data.get("tmdb")
-    tmdb_api_key = str(tmdb["api_key"]) if isinstance(tmdb, dict) and tmdb.get("api_key") else None
+    tmdb_api_key = (
+        read_secret(tmdb, "api_key", "tmdb.api_key", ConfigError) or None
+        if isinstance(tmdb, dict)
+        else None
+    )
 
     return Config(
         caldav_url=str(_require(caldav, "url", "caldav.url")),
         caldav_username=str(_require(caldav, "username", "caldav.username")),
-        caldav_password=_resolve_password(caldav),
-        omdb_api_key=str(_require(omdb, "api_key", "omdb.api_key")),
+        caldav_password=_require_secret(caldav, "password", "caldav.password"),
+        omdb_api_key=_require_secret(omdb, "api_key", "omdb.api_key"),
         db_path=Path(str(_require(storage, "db_path", "storage.db_path"))).expanduser(),
         tmdb_api_key=tmdb_api_key,
     )
