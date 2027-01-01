@@ -102,3 +102,6 @@ def test_auto_merge_uses_the_subject_and_drops_a_stale_one() -> None:
     # Disarmed before anything that can fail, or a stale subject stays armed.
     assert workflow.index("--disable-auto") < workflow.index("fetch scripts/")
     assert "actions/checkout" not in workflow
+    # A GITHUB_TOKEN merge starts no workflow on main.
+    assert "on: pull_request_target\n" in workflow
+    assert "secrets.GITHUB_TOKEN" not in workflow

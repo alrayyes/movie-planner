@@ -4,26 +4,30 @@
 # other pull request waits for, then arm auto-merge the same way a human
 # would from the UI.
 #
-# pull_request, not pull_request_target: Dependabot's pull requests come
-# from a branch on this repo, never a fork, so there's no untrusted checkout
-# to guard against. GitHub grants the default GITHUB_TOKEN elevated
-# permissions for pull_request events actor'd by dependabot[bot]
-# specifically — pull_request_target would trade that away for nothing.
+# pull_request_target, not pull_request: the merge needs RELEASE_TOKEN, because
+# GitHub starts no workflow for the push a GITHUB_TOKEN merge makes, and a run
+# Dependabot triggers on pull_request can't read Actions secrets. The job holds
+# a real credential, so it must never check out or run the pull request's code.
 name: dependabot-auto-merge
 
-on: pull_request
+on: pull_request_target
 
-permissions:
-  contents: write
-  pull-requests: write
+# Every step uses RELEASE_TOKEN, so the default token needs nothing.
+permissions: {}
 
 concurrency:
-  group: dependabot-auto-merge-${{ github.ref }}
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   auto-merge:
-    if: github.actor == 'dependabot[bot]'
+    # The author, never the actor (whoever caused the last event), and only a
+    # branch of this repository, never a fork's. A push by anyone else doesn't
+    # arm it, but doesn't disarm it either.
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action != 'synchronize' || github.event.sender.login == 'dependabot[bot]')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -43,7 +47,7 @@ jobs:
           fetch scripts/squash-subject.py "$BASE_SHA" squash-subject.py
           fetch uv.lock "$BASE_SHA" base.lock
           fetch uv.lock "$HEAD_SHA" head.lock
-          subject=$(python3 -I "$RUNNER_TEMP/squash-subject.py" "$TITLE" "$RUNNER_TEMP/base.lock" "$RUNNER_TEMP/head.lock")
+          subject=$(env -u GH_TOKEN python3 -I "$RUNNER_TEMP/squash-subject.py" "$TITLE" "$RUNNER_TEMP/base.lock" "$RUNNER_TEMP/head.lock")
           echo "subject=$subject (#$NUMBER)" >> "$GITHUB_OUTPUT"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
@@ -51,7 +55,7 @@ jobs:
           TITLE: ${{ github.event.pull_request.title }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
 
       # ci.yml is the gate; this only arms the merge and lets GitHub wait
       # for that gate itself, rather than polling it from inside the job.
@@ -61,4 +65,4 @@ jobs:
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           SUBJECT: ${{ steps.subject.outputs.subject }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
