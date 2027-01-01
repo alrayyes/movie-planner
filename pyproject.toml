@@ -23,7 +23,7 @@ dependencies = [
   "icalendar==7.3.3",
   "rapidfuzz==4.0.1",
   "tomlkit==0.15.3",
-  "typer==0.29.5",
+  "typer==0.31.0",
 ]
 scripts.movie-planner = "movie_planner:main"
 scripts.pathe-mail-import = "movie_planner.mail_import.cli:main"
