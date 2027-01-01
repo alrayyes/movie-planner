@@ -46,3 +46,27 @@ def test_no_workflow_writes_an_image_inline(workflow: Path) -> None:
 def test_every_tool_image_has_a_tag_and_a_digest(dockerfile: Path) -> None:
     [image] = re.findall(r"^FROM (\S+)$", dockerfile.read_text(), re.MULTILINE)
     assert re.fullmatch(r"[^:@]+:[^:@]+@sha256:[0-9a-f]{64}", image)
+
+
+def test_mutmut_skips_this_file() -> None:
+    """Its sandbox has no .github/ or docker/, so collecting this would fail."""
+    assert '"--ignore=tests/test_image_pins.py"' in (ROOT / "pyproject.toml").read_text()
+
+
+@pytest.mark.parametrize("image", ["archlinux", "debian", "fedora", "nfpm"])
+def test_an_image_no_required_check_runs_is_not_auto_merged(image: str) -> None:
+    workflow = (ROOT / ".github/workflows/dependabot-auto-merge.yml").read_text()
+    assert f"'dependabot/docker/docker/{image}/'" in workflow
+
+
+def test_the_pages_job_waits_for_the_image_job() -> None:
+    ci = (ROOT / ".github/workflows/ci.yml").read_text()
+    [needs] = re.findall(r"^  pages:\n(?:.*\n)*?    needs:\s*\[([^\]]*)\]", ci, re.MULTILINE)
+    assert "arch-image" in needs
+
+
+def test_a_new_python_release_is_not_taken_by_itself() -> None:
+    [root] = [block for block in _updates("docker") if "directory: /\n" in block]
+    assert "dependency-name: python" in root
+    assert "version-update:semver-minor" in root
+    assert "version-update:semver-major" in root

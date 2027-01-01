@@ -375,7 +375,7 @@ jobs:
     container: ${{ needs.arch-image.outputs.image }}
     timeout-minutes: 20
     steps:
-      # archlinux:latest ships no git at all. Confirmed live: with git
+      # The Arch base image ships no git at all. Confirmed live: with git
       # missing, actions/checkout falls back to downloading a tarball
       # via the GitHub REST API instead of a real clone — the checkout
       # succeeds, but the result has no .git directory, so `git
@@ -391,7 +391,7 @@ jobs:
             base-devel sudo man-db \
             python-build python-installer python-wheel python-uv-build \
             python-caldav python-httpx python-icalendar python-rapidfuzz python-typer
-          # The archlinux image's own pacman.conf excludes man pages
+          # The Arch image's own pacman.conf excludes man pages
           # from every install by default (an image-size optimization,
           # not real Arch behavior) — confirmed live: a package
           # correctly containing a man page still installed as if it
@@ -478,7 +478,19 @@ jobs:
   # is pull-request only) would skip this job too, so always() lets it through
   # and the two contains() checks still stop a failed or cancelled one.
   pages:
-    needs: [lint, test, mutmut, build, docker, nix, package-linux, aur, prose]
+    needs:
+      [
+        lint,
+        test,
+        mutmut,
+        build,
+        docker,
+        nix,
+        package-linux,
+        arch-image,
+        aur,
+        prose,
+      ]
     if: >-
       always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
       && !contains(needs.*.result, 'failure')

@@ -4,8 +4,9 @@
 # request about.
 #
 # Two pins Dependabot can't see, and which are updated by hand: uv's own
-# version (the `version:` input on astral-sh/setup-uv in ci.yml) and the
-# patch release in .python-version.
+# version (the `version:` input on astral-sh/setup-uv in ci.yml, release.yml,
+# package-linux.yml and advisory-scan.yml, kept in step with the uv image in
+# Dockerfile) and the patch release in .python-version.
 version: 2
 
 updates:
@@ -151,9 +152,16 @@ updates:
         patterns: ["*"]
         update-types: [major]
 
-  # The base images of the published Docker image. fix: because they ship.
+  # The base images of the published Docker image. fix: because they ship, so
+  # a rebuilt base cuts a patch release. A new Python release is taken by hand,
+  # with .python-version and the classifiers.
   - package-ecosystem: docker
     directory: /
+    ignore:
+      - dependency-name: python
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-major
     schedule:
       interval: weekly
     commit-message:
