@@ -450,6 +450,8 @@ jobs:
         run: bun run format:check
       - name: markdownlint
         run: bun run lint:md
+      - name: package.json order
+        run: bun run sort:check
 
   # A hook is something you can skip, and the version number depends on
   # these messages being right, so the whole branch is checked here too.
