@@ -1207,8 +1207,8 @@ def _poster_url_for(cfg: config_module.Config, entry: Entry) -> str | None:
     client = OmdbClient(cfg.omdb_api_key)
     try:
         ratings = client.lookup(imdb_id=match.group())
-    except OmdbRefusedError:
-        # The poster is a nicety; a refused request just means none this time.
+    except OmdbRefusedError, httpx.HTTPError:
+        # The poster is a nicety; a failed lookup just means none this time.
         return None
     return ratings.poster if ratings else None
 

@@ -4765,6 +4765,35 @@ def test_poster_url_for_falls_back_to_a_live_omdb_lookup_by_imdb_id(
 
 
 @pytest.mark.parametrize(
+    "failure",
+    [
+        httpx.ConnectError("unreachable"),
+        httpx.HTTPStatusError(
+            "500", request=httpx.Request("GET", "https://example.com"), response=httpx.Response(500)
+        ),
+    ],
+)
+def test_poster_url_for_gives_no_poster_when_the_omdb_lookup_fails(
+    config_path: Path, monkeypatch: pytest.MonkeyPatch, failure: httpx.HTTPError
+) -> None:
+    from movie_planner.cli import _poster_url_for
+
+    store = _store(config_path)
+    medium = store.add_medium("cinema", is_physical_place=True)
+    entry = store.create_entry(title="Dune", date=date(2026, 1, 1), medium_id=medium.id)
+    entry = store.update_entry(entry.id, imdb_url="https://www.imdb.com/title/tt1160419/")
+    cfg = config_module.load_config(config_path)
+    store.close()
+
+    def _fail(self: OmdbClient, **kw: object) -> MovieRatings:
+        raise failure
+
+    monkeypatch.setattr(OmdbClient, "lookup", _fail)
+
+    assert _poster_url_for(cfg, entry) is None
+
+
+@pytest.mark.parametrize(
     ("answer", "expected"),
     [
         ("y\n", True),
