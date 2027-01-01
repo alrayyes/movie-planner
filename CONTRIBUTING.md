@@ -39,6 +39,9 @@
 
   The images the workflows run are pinned the same way, under `docker/`, so
   Dependabot can update them. Add a new one there, not in a workflow.
+  Bumps to the Arch, Debian, Fedora and `nfpm` images aren't merged
+  automatically, because no required check runs them: merge them once `aur`
+  and `package-linux` pass. A new Python release is taken by hand.
 
 Two commands install the linters and the git hooks:
 
