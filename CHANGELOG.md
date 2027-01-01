@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.39.0](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.38.3...movie-planner-v1.39.0) (2027-01-01)
+
+
+### Features
+
+* read api keys and passwords from a command ([#654](https://github.com/alrayyes/movie-planner/issues/654)) ([327b895](https://github.com/alrayyes/movie-planner/commit/327b8955dfe1d2cdc085c42bf4654460b0836133))
+
+
+### Bug Fixes
+
+* keep api keys out of http error messages ([#656](https://github.com/alrayyes/movie-planner/issues/656)) ([af35dbd](https://github.com/alrayyes/movie-planner/commit/af35dbd40c1cf59b53d682a0de0bc84fe492339e))
+
 ## [1.38.3](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.38.2...movie-planner-v1.38.3) (2027-01-01)
 
 
