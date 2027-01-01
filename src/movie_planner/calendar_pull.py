@@ -14,7 +14,7 @@ from datetime import date, datetime, time
 
 import icalendar
 
-from movie_planner.calendar_sync import unescape_text
+from movie_planner.calendar_sync import unescape_text, web_copy
 from movie_planner.store import Entry, Store
 from movie_planner.venue_locations import KNOWN_VENUE_LOCATIONS
 
@@ -65,9 +65,8 @@ def _web_fields(vevent: icalendar.Event) -> dict[str, str | None]:
     """The web app's own values, when it saved the event last.
 
     It removes DESCRIPTION on a save and copies every value in it to its own
-    properties, so one that's missing was cleared there. A push puts
-    DESCRIPTION back and leaves those properties behind, so after one they
-    can be older than what's stored.
+    properties, so one that's missing was cleared there. After a push they
+    aren't the newest word: the web app hasn't seen what was pushed.
     """
     if _text(vevent, "X-LAST-MODIFIED-BY") != "web" or "DESCRIPTION" in vevent:
         return {}
@@ -266,8 +265,7 @@ def _diff_web_fields(entry: Entry, parsed: ParsedEvent) -> list[FieldDiff]:
         stored: str | None = getattr(entry, name)
         if stored == value:
             continue
-        # The web app copies only the first line out of DESCRIPTION, trimmed.
-        if stored and value == (stored.split("\n", 1)[0].strip() or None):
+        if stored and value == web_copy(stored):
             continue
         # DESCRIPTION never carries this one, so the web app never had it.
         if name == "letterboxd_rating" and value is None and not entry.letterboxd_url:

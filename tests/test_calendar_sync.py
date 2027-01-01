@@ -1659,15 +1659,72 @@ def _pushed_over(store: Store, caplog: pytest.LogCaptureFixture, *lines: str, no
 
 
 @pytest.mark.parametrize("marker", ["web", "cli"])
-def test_update_says_the_web_app_keeps_showing_its_own_notes(
+def test_update_rewrites_the_web_apps_own_copy(
     store: Store, caplog: pytest.LogCaptureFixture, marker: str
 ) -> None:
     data = _pushed_over(
-        store, caplog, f"X-LAST-MODIFIED-BY:{marker}", "X-NOTES:from web", notes="from cli"
+        store, caplog, f"X-LAST-MODIFIED-BY:{marker}", "X-NOTES:from web", notes="from cli, new"
     )
 
-    assert "X-NOTES:from web" in data
-    assert "keeps showing its own X-NOTES 'from web'" in caplog.text
+    assert "X-NOTES:from cli\\, new\r\n" in data
+    assert data.count("X-NOTES") == 1
+    assert ("changed X-NOTES (was 'from web')" in caplog.text) is (marker == "web")
+
+
+def test_update_keeps_a_web_value_the_cli_does_not_hold(
+    store: Store, caplog: pytest.LogCaptureFixture
+) -> None:
+    data = _pushed_over(
+        store, caplog, "X-LAST-MODIFIED-BY:web", "X-AWARDS:Won 2 Oscars", notes="new"
+    )
+
+    assert "X-AWARDS:Won 2 Oscars" in data
+    assert "X-AWARDS" not in caplog.text
+
+
+def test_update_completes_a_value_the_web_app_cut_short_without_a_warning(
+    store: Store, caplog: pytest.LogCaptureFixture
+) -> None:
+    data = _pushed_over(
+        store, caplog, "X-LAST-MODIFIED-BY:web", "X-NOTES:loved it", notes="loved it\nsat close"
+    )
+
+    assert "X-NOTES:loved it\\nsat close" in data
+    assert "X-NOTES" not in caplog.text
+
+
+def test_update_does_not_add_web_properties_the_event_lacks(
+    store: Store, caplog: pytest.LogCaptureFixture
+) -> None:
+    data = _pushed_over(store, caplog, "X-LAST-MODIFIED-BY:cli", notes="new")
+
+    assert "X-NOTES" not in data
+
+
+def test_update_is_quiet_about_a_letterboxd_rating_the_web_app_never_had(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    calendar = FakeCalendar()
+    calendar.events_by_uid["uid-1"] = FakeEvent(
+        data=_event("SUMMARY:Dune", "DTSTART;VALUE=DATE:20260101", "X-LAST-MODIFIED-BY:web")
+    )
+    new = build_vevent(
+        uid="uid-1",
+        title="Dune",
+        entry_date=date(2026, 1, 1),
+        start_time=None,
+        end_time=None,
+        venue=None,
+    )
+
+    CalendarClient(calendar).update_event(
+        "uid-1",
+        new,
+        owned=frozenset(),
+        web_values={"X-LETTERBOXD-URL": None, "X-LETTERBOXD-RATING": "4"},
+    )
+
+    assert caplog.messages == []
 
 
 def test_update_is_quiet_when_the_web_app_holds_the_same_notes(
@@ -1743,7 +1800,7 @@ _WEB_FIELDS = {
 @pytest.mark.parametrize(
     ("web_lines", "message"),
     [
-        (["{name}:web"], "Dune: the web app keeps showing its own {name} 'web'; change it there."),
+        (["{name}:web"], "Dune was edited in the web app; this push changed {name} (was 'web')."),
         ([], "Dune: the web app will show {name} again, which it didn't have."),
     ],
 )
@@ -1759,8 +1816,11 @@ def test_update_names_each_value_the_web_app_holds_itself(
     calendar.events_by_uid["uid-1"] = FakeEvent(
         data=_event("SUMMARY:Dune", "DTSTART;VALUE=DATE:20260101", "X-LAST-MODIFIED-BY:web", *lines)
     )
+    values = {field: "cli"}
+    if field == "letterboxd_rating" and not web_lines:
+        values["letterboxd_url"] = "https://letterboxd.com/film/dune/"
     entry = replace(
-        Entry(id=1, title="Dune", date=date(2026, 1, 1), medium_id=1), **cast(Any, {field: "cli"})
+        Entry(id=1, title="Dune", date=date(2026, 1, 1), medium_id=1), **cast(Any, values)
     )
 
     CalendarClient(calendar).update_event(
@@ -1777,7 +1837,8 @@ def test_update_names_each_value_the_web_app_holds_itself(
         web_values=_web_values(entry),
     )
 
-    assert caplog.messages == [message.format(name=name)]
+    assert message.format(name=name) in caplog.messages
+    assert len(caplog.messages) == len(values) if not web_lines else 1
 
 
 @pytest.mark.parametrize("lines", [["X-LAST-MODIFIED-BY:cli"], []])
