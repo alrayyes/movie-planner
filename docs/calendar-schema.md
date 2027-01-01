@@ -334,12 +334,18 @@ other standard properties and alarms. If the event says
 changed, including one the web app had cleared, and gives the old `X-*`
 values.
 
-Notes, synopsis, awards, release date, ratings and Letterboxd are only in
-`DESCRIPTION` as far as the CLI is concerned. The web app copies them to
-its own `X-*` properties (`X-NOTES`, `X-SYNOPSIS` and so on) and shows
-those first. The CLI leaves them alone and `sync pull` doesn't read them.
-It warns when its own value differs, because the web app won't show it,
-and when a push brings back one that was cleared there.
+Notes, synopsis, awards, release date, ratings and Letterboxd are only
+in `DESCRIPTION` when the CLI creates an event. The web app copies them
+to its own `X-*` properties (`X-NOTES`, `X-SYNOPSIS` and so on) and
+shows those first. So a push also writes the stored value over each of
+those properties the event already has. It doesn't add them, and it
+leaves one alone when the CLI holds no value, since the web app looks
+some up itself. Clearing a value in the CLI therefore doesn't clear the
+web app's copy. A push replaces a copy that differs and prints the old
+value. Run `sync pull` first if you've edited in the web app, so you can
+keep the edit. Pull only reads an event the web app saved last: if an
+older version pushed after your edit, the printed value is the only
+record of it. `sync pull` reads these properties (below).
 
 Aside from that and `sync pull` (below), movie-planner never reads the
 calendar back. movie-planner-web (a separate, read/write consumer) parses
@@ -361,18 +367,27 @@ entry), an entry whose linked event's structured fields differ
 anything is written; declining one just means it's offered again next
 run, nothing is recorded to suppress it.
 
-Only the same structured fields this document already describes are
-ever read back or compared: `SUMMARY`, `DTSTART`/`DTEND`, `LOCATION`
+Only the same structured fields this document already describes are ever
+read back or compared: `SUMMARY`, `DTSTART`/`DTEND`, `LOCATION`
 (resolved to a venue name the same way `Store.get_or_create_venue`
 already does, alias resolution included), and the `X-DIRECTOR`/
 `X-ACTORS`/`X-GENRE`/`X-YEAR`/`X-POSTER-URL`/`X-ROW`/`X-SEAT`/
-`X-ROOM-TYPE` properties. `DESCRIPTION` is never parsed - ratings, Letterboxd, chain,
-and notes have no reliable per-field boundary in that free text, so
-they're left alone entirely: unset on a new candidate, unchanged on a
-changed one. A candidate new entry's medium (a required field with no
-calendar-side signal at all) is asked for at approval time, the same
-way `log` already asks for it - never guessed or defaulted from
-`LOCATION`'s mere presence.
+`X-ROOM-TYPE` properties. So are the web app's `X-NOTES`, `X-SYNOPSIS`,
+`X-AWARDS`, `X-RELEASED`, `X-RATING-*` and `X-LETTERBOXD-*`, but only on
+an event the web app saved last: `X-LAST-MODIFIED-BY:web` and no
+`DESCRIPTION`. After a push the web app hasn't seen what was pushed, so
+its properties aren't the newest word. An event pushed by an older
+version can still carry a stale copy until it's pushed again. On such an
+event a missing one is offered as a clear, except a Letterboxd rating
+with no URL, which the web app never had. A value isn't offered when it
+matches what the web app could copy of the stored one: its first line,
+trimmed. `DESCRIPTION` is never parsed, because that free text has no
+reliable boundary between fields.
+
+A candidate new entry's medium (a required field with no calendar-side
+signal at all) is asked for at approval time, the same way `log` already
+asks for it - never guessed or defaulted from `LOCATION`'s mere
+presence.
 
 A structured property missing entirely from an event (row/seat
 especially) is shown as the field going to

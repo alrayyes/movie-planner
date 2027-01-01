@@ -75,13 +75,18 @@ def build_description(
     return "\n".join(lines) if lines else None
 
 
+def unix_newlines(value: str) -> str:
+    return value.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def escape_text(value: str) -> str:
     """RFC 5545 section 3.3.11 TEXT escaping. icalendar applies it to the
     properties it knows and leaves `X-*` ones alone, but movie-planner-web
     escapes those too, so we do."""
-    for plain, escaped in (("\\", "\\\\"), (";", "\\;"), (",", "\\,"), ("\r\n", "\\n")):
+    value = unix_newlines(value)
+    for plain, escaped in (("\\", "\\\\"), (";", "\\;"), (",", "\\,"), ("\n", "\\n")):
         value = value.replace(plain, escaped)
-    return value.replace("\n", "\\n")
+    return value
 
 
 def unescape_text(value: str) -> str:
@@ -184,25 +189,49 @@ def _web_values(entry: Entry) -> dict[str, str | None]:
     }
 
 
-def _warn_about_web_values(
+def web_copy(value: str) -> str | None:
+    """What the web app can take of a value from DESCRIPTION: its first
+    line, trimmed.
+    """
+    return unix_newlines(value).split("\n", 1)[0].strip() or None
+
+
+def _saved_by_web(event: icalendar.Component) -> bool:
+    return str(event.get("X-LAST-MODIFIED-BY", "")) == "web"
+
+
+def _warn_about_cleared_web_values(
     event: icalendar.Component, title: str, web_values: Mapping[str, str | None]
 ) -> None:
     # The web app removes DESCRIPTION when it saves, and copies every value
     # in it to its own properties. One that's missing was cleared there.
-    saved_by_web = str(event.get("X-LAST-MODIFIED-BY", "")) == "web" and "DESCRIPTION" not in event
+    if not _saved_by_web(event) or "DESCRIPTION" in event:
+        return
     for name, value in web_values.items():
-        if name in event:
-            shown = _text_value(event, name)
-            # With nothing of its own, the CLI has nothing being hidden.
-            if value and shown != value:
-                logger.warning(
-                    "%s: the web app keeps showing its own %s '%s'; change it there.",
-                    title,
-                    name,
-                    shown,
-                )
-        elif saved_by_web and value:
+        # DESCRIPTION carries a Letterboxd rating only beside its URL.
+        if name == "X-LETTERBOXD-RATING" and not web_values.get("X-LETTERBOXD-URL"):
+            continue
+        if value and name not in event:
             logger.warning("%s: the web app will show %s again, which it didn't have.", title, name)
+
+
+def _update_web_values(
+    event: icalendar.Component, web_values: Mapping[str, str | None]
+) -> list[str]:
+    """Writes the CLI's values over the web app's own copies, which it reads
+    ahead of DESCRIPTION. A value the CLI doesn't hold is left alone, since
+    the web app looks some up itself. Returns the names that now read
+    differently.
+    """
+    changed = []
+    for name, value in web_values.items():
+        if name not in event or not value:
+            continue
+        if _text_value(event, name) not in (unix_newlines(value), web_copy(value)):
+            changed.append(name)
+        event.pop(name)
+        event[name] = icalendar.vUnknown(escape_text(value))
+    return changed
 
 
 def _changes(event: icalendar.Component, replacement: icalendar.Component, name: str) -> bool:
@@ -228,18 +257,31 @@ def _merge(
     event = next((e for e in events if "RECURRENCE-ID" not in e), events[0])
     replacement = icalendar.Calendar.from_ical(new).walk("VEVENT")[0]
     owned = owned | _STANDARD_PROPERTIES
-    _warn_about_web_values(event, str(replacement["SUMMARY"]), web_values)
-    if str(event.get("X-LAST-MODIFIED-BY", "")) == "web":
+    _warn_about_cleared_web_values(event, str(replacement["SUMMARY"]), web_values)
+    saved_by_web = _saved_by_web(event)
+    # Read before the web app's copies are overwritten.
+    previous = {name: _text_value(event, name) for name in web_values if name in event}
+    rewritten = _update_web_values(event, web_values)
+    if rewritten and not saved_by_web:
+        # An older release kept the copy when it pushed, so this can be a web
+        # edit that was never pulled. Printing it is all that saves it.
+        logger.warning(
+            "%s: this push replaced the web app's own %s.",
+            replacement["SUMMARY"],
+            ", ".join(f"{name} (was '{previous[name]}')" for name in sorted(rewritten)),
+        )
+    if saved_by_web:
         changed = sorted(
-            name for name in owned - _UNREPORTED_PROPERTIES if _changes(event, replacement, name)
+            [name for name in owned - _UNREPORTED_PROPERTIES if _changes(event, replacement, name)]
+            + rewritten
         )
         if changed:
             logger.warning(
                 "%s was edited in the web app; this push changed %s.",
                 replacement["SUMMARY"],
                 ", ".join(
-                    f"{name} (was '{_text_value(event, name)}')"
-                    if name.startswith("X-") and name in event
+                    f"{name} (was '{previous.get(name) or _text_value(event, name)}')"
+                    if name.startswith("X-") and (name in previous or name in event)
                     else name
                     for name in changed
                 ),

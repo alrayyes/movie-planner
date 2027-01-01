@@ -14,7 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, time
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 import httpx
 import typer
@@ -2315,6 +2315,8 @@ def _apply_new_candidate(store: Store, parsed: ParsedEvent) -> None:
         release_year=parsed.release_year,
         poster_url=parsed.poster_url,
         room_type=parsed.room_type,
+        # Any: the names are update_entry's string fields, which mypy can't tell.
+        **cast("dict[str, Any]", parsed.web),
     )
 
 
@@ -2336,6 +2338,11 @@ def _apply_changed_candidate(store: Store, candidate: ChangedCandidate) -> None:
         row=parsed.row,
         seat=parsed.seat,
         room_type=parsed.room_type,
+        # Only what was shown: a value with no difference stays as stored.
+        **cast(
+            "dict[str, Any]",
+            {d.field: d.calendar for d in candidate.diffs if d.field in parsed.web},
+        ),
     )
 
 
