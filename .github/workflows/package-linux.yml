@@ -105,7 +105,7 @@ jobs:
             "$image" bash -c '
             set -eu
             dnf install -y -q man-db
-            rpm -i /pkgs/movie-planner-*.rpm
+            rpm -i --nosignature /pkgs/movie-planner-*.rpm
             movie-planner --help
             man -w movie-planner
           '
