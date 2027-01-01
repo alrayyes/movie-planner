@@ -352,6 +352,17 @@ jobs:
     with:
       version: "0.0.0-dev"
 
+  # `container:` can't read a file, so this hands the pinned image to it.
+  arch-image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: image
+        run: echo "image=$(sed -n 's/^FROM //p' docker/archlinux/Dockerfile)" >> "$GITHUB_OUTPUT"
+
   # Dry run of the AUR PKGBUILD, against a local source tarball built
   # from the current checkout rather than a real GitHub release — so
   # a PKGBUILD change gets exercised on every push/PR, not only for
@@ -359,8 +370,9 @@ jobs:
   # this creates a build user the same way the release job's
   # container does.
   aur:
+    needs: arch-image
     runs-on: ubuntu-24.04
-    container: archlinux:latest
+    container: ${{ needs.arch-image.outputs.image }}
     timeout-minutes: 20
     steps:
       # archlinux:latest ships no git at all. Confirmed live: with git
@@ -371,11 +383,11 @@ jobs:
       # repository". git has to be present before checkout runs, not
       # just before the steps that call it directly.
       - name: Bootstrap git for checkout
-        run: pacman -Sy --noconfirm --needed git
+        run: pacman -Syu --noconfirm --needed git
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install build tooling
         run: |
-          pacman -Sy --noconfirm --needed \
+          pacman -Syu --noconfirm --needed \
             base-devel sudo man-db \
             python-build python-installer python-wheel python-uv-build \
             python-caldav python-httpx python-icalendar python-rapidfuzz python-typer

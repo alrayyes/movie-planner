@@ -2,7 +2,8 @@
 
 ## Getting set up
 
-- **Python 3.14 or newer.**
+- **Python 3.14 or newer.** `.python-version` names the exact patch release,
+  which uv downloads if you don't have it.
 - **[uv](https://docs.astral.sh/uv/)**. Not installed by default — one-time
   setup:
 
@@ -35,6 +36,9 @@
   staged changes at commit and the whole history at push, through
   `scripts/gitleaks.sh` from the image `docker/gitleaks/Dockerfile` pins.
   hadolint runs at commit, the plain `docker build` at push.
+
+  The images the workflows run are pinned the same way, under `docker/`, so
+  Dependabot can update them. Add a new one there, not in a workflow.
 
 Two commands install the linters and the git hooks:
 

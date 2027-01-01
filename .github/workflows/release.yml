@@ -149,6 +149,17 @@ jobs:
             dist-pyinstaller/movie-planner-*.rpm \
             --repo "$GITHUB_REPOSITORY"
 
+  # `container:` can't read a file, so this hands the pinned image to it.
+  arch-image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: image
+        run: echo "image=$(sed -n 's/^FROM //p' docker/archlinux/Dockerfile)" >> "$GITHUB_OUTPUT"
+
   # Bumps this repo's own PKGBUILD to the new version, test-builds it
   # for real against the actual release tarball (not a local stand-in
   # the way ci.yml's dry run uses), and only then pushes to the
@@ -157,22 +168,22 @@ jobs:
   # repos, scoped by AUR's own maintainer list on the movie-planner
   # package, not by the key itself.
   aur-package:
-    needs: release-please
+    needs: [release-please, arch-image]
     if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-24.04
-    container: archlinux:latest
+    container: ${{ needs.arch-image.outputs.image }}
     timeout-minutes: 20
     steps:
       # See ci.yml's aur job for why this has to happen before
       # checkout, not just before the steps that call git directly.
       - name: Bootstrap git for checkout
-        run: pacman -Sy --noconfirm --needed git
+        run: pacman -Syu --noconfirm --needed git
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}
       - name: Install build tooling
         run: |
-          pacman -Sy --noconfirm --needed \
+          pacman -Syu --noconfirm --needed \
             base-devel openssh sudo man-db \
             python-build python-installer python-wheel python-uv-build \
             python-caldav python-httpx python-icalendar python-rapidfuzz python-typer

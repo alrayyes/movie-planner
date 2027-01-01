@@ -3,8 +3,9 @@
 # a floating range drifts silently and there's nothing to raise a pull
 # request about.
 #
-# One pin Dependabot can't see, and which is updated by hand: uv's own
-# version (the `version:` input on astral-sh/setup-uv in ci.yml).
+# Two pins Dependabot can't see, and which are updated by hand: uv's own
+# version (the `version:` input on astral-sh/setup-uv in ci.yml) and the
+# patch release in .python-version.
 version: 2
 
 updates:
@@ -36,6 +37,9 @@ updates:
       python-dependencies:
         patterns: ["*"]
         update-types: [minor, patch]
+      python-dependencies-major:
+        patterns: ["*"]
+        update-types: [major]
 
   - package-ecosystem: github-actions
     directory: /
@@ -51,6 +55,9 @@ updates:
       actions:
         patterns: ["*"]
         update-types: [minor, patch]
+      actions-major:
+        patterns: ["*"]
+        update-types: [major]
 
   # Nothing here is JavaScript. package.json exists so commitlint can
   # resolve the shared config it extends, which bunx alone cannot do.
@@ -68,6 +75,9 @@ updates:
       tooling:
         patterns: ["*"]
         update-types: [minor, patch]
+      tooling-major:
+        patterns: ["*"]
+        update-types: [major]
 
   # The tool image pins live in docker/, not .github/: only the github-actions
   # ecosystem may write under .github/, so GitHub refuses a docker pull request
@@ -138,5 +148,82 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
       gitleaks-major:
+        patterns: ["*"]
+        update-types: [major]
+
+  # The base images of the published Docker image. fix: because they ship.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: fix
+      include: scope
+    groups:
+      base-images:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      base-images-major:
+        patterns: ["*"]
+        update-types: [major]
+
+  # The images the workflows run, each pinned in a stub Dockerfile they read.
+  - package-ecosystem: docker
+    directory: /docker/archlinux
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      archlinux:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      archlinux-major:
+        patterns: ["*"]
+        update-types: [major]
+
+  - package-ecosystem: docker
+    directory: /docker/nfpm
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      nfpm:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      nfpm-major:
+        patterns: ["*"]
+        update-types: [major]
+
+  - package-ecosystem: docker
+    directory: /docker/debian
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      debian:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      debian-major:
+        patterns: ["*"]
+        update-types: [major]
+
+  - package-ecosystem: docker
+    directory: /docker/fedora
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      fedora:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      fedora-major:
         patterns: ["*"]
         update-types: [major]
