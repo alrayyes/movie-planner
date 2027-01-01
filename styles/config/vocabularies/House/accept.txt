@@ -88,3 +88,4 @@ PR's
 JUnit
 Cobertura
 vulture
+gitleaks

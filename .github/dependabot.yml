@@ -3,10 +3,8 @@
 # a floating range drifts silently and there's nothing to raise a pull
 # request about.
 #
-# Two pins Dependabot can't see, and which are updated by hand: uv's own
-# version (the `version:` input on astral-sh/setup-uv in ci.yml), and the
-# GITLEAKS_VERSION release binary in gitleaks.yml. Neither lives anywhere
-# Dependabot's ecosystems look.
+# One pin Dependabot can't see, and which is updated by hand: uv's own
+# version (the `version:` input on astral-sh/setup-uv in ci.yml).
 version: 2
 
 updates:
@@ -124,5 +122,21 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
       hadolint-major:
+        patterns: ["*"]
+        update-types: [major]
+
+  # The stub Dockerfile that pins gitleaks for scripts/gitleaks.sh.
+  - package-ecosystem: docker
+    directory: /docker/gitleaks
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      gitleaks:
+        patterns: ["*"]
+        update-types: [minor, patch]
+      gitleaks-major:
         patterns: ["*"]
         update-types: [major]

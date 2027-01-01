@@ -67,8 +67,48 @@ if [ "$status" -ne 3 ]; then
 	echo "fail-on-git-error.sh: the scan's own exit code was lost" >&2
 	exit 1
 fi
-if ! grep -Eq 'fail-on-git-error.sh (docker run|gitleaks git)' "$(dirname "$0")/../.github/workflows/gitleaks.yml"; then
+if ! grep -Eq 'fail-on-git-error.sh (\./scripts/gitleaks\.sh git)' "$(dirname "$0")/../.github/workflows/gitleaks.yml"; then
 	echo ".github/workflows/gitleaks.yml: the scan doesn't run through fail-on-git-error.sh" >&2
 	exit 1
 fi
 echo "ok: the secret scan fails when git does"
+
+# The hooks and CI scan through one wrapper, which has to fail on a staged
+# secret. The token is made up here, so none is ever committed.
+wrapper=$(cd "$(dirname "$0")" && pwd -P)/gitleaks.sh
+token=ghp_$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 36)
+git -C "$repo" checkout -q -f --detach
+echo "token = \"$token\"" >"$repo/leak"
+git -C "$repo" add leak
+if (cd "$repo" && "$wrapper" git --staged --redact --no-banner) >/dev/null 2>&1; then
+	echo "gitleaks.sh: a staged secret passed" >&2
+	exit 1
+fi
+git -C "$repo" rm -q -f leak
+if ! (cd "$repo" && "$wrapper" git --staged --redact --no-banner) >/dev/null 2>&1; then
+	echo "gitleaks.sh: a clean index failed" >&2
+	exit 1
+fi
+echo "ok: the pinned scanner fails on a staged secret"
+
+# The pre-commit hook has to fail when git fails under gitleaks, which exits 0
+# then. An alternate object store that isn't there is one way to get that.
+if ! grep -q 'run: ./scripts/fail-on-git-error.sh ./scripts/gitleaks.sh git --staged' "$(dirname "$0")/../lefthook.yml"; then
+	echo "lefthook.yml: the staged scan doesn't run through fail-on-git-error.sh" >&2
+	exit 1
+fi
+echo "ok: the pre-commit scan is guarded against a git failure"
+
+# A tool that commits through its own index may keep it outside the repository.
+outside=$(mktemp -d)
+trap 'rm -rf "$repo" "$outside"' EXIT
+export GIT_INDEX_FILE="$outside/index"
+git -C "$repo" read-tree HEAD
+echo "token = \"$token\"" >"$repo/leak"
+git -C "$repo" add leak
+if (cd "$repo" && "$wrapper" git --staged --redact --no-banner) >/dev/null 2>&1; then
+	echo "gitleaks.sh: a secret staged in an index outside the repository passed" >&2
+	exit 1
+fi
+unset GIT_INDEX_FILE
+echo "ok: the scan reads an index outside the repository"

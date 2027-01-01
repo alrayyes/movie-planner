@@ -8,6 +8,11 @@
 # commit should not fail over a quote style a tool can settle by itself.
 pre-commit:
   jobs:
+    # Reads the index, from the image docker/gitleaks/Dockerfile pins. No glob:
+    # a secret can be in any file.
+    - name: gitleaks
+      run: ./scripts/fail-on-git-error.sh ./scripts/gitleaks.sh git --staged --redact --no-banner
+
     # ruff format decides the layout, ruff check then judges what it
     # produced — the same ordering reason as Biome before markdownlint
     # below.
@@ -118,6 +123,13 @@ pre-push:
         set +f
         uv run mutmut results
         uv run python scripts/check_mutmut_survivors.py check $files
+
+    # The whole history rather than the outgoing range: it takes under a
+    # second here, and it is the scan CI runs.
+    - name: gitleaks
+      run:
+        ./scripts/fail-on-git-error.sh ./scripts/gitleaks.sh git --redact --no-banner
+        --log-opts="HEAD --branches --tags --diff-merges=remerge" .
 
     - name: test-secret-scan
       run: ./scripts/test-secret-scan.sh
