@@ -316,3 +316,10 @@ def test_load_config_without_any_omdb_key_names_both_options(tmp_path: Path) -> 
     assert str(exc_info.value) == (
         "config is missing required key 'omdb.api_key' (or 'omdb.api_key_command')"
     )
+
+
+def test_a_tmdb_key_command_that_cannot_run_names_the_setting(tmp_path: Path) -> None:
+    text = VALID_CONFIG + '\n[tmdb]\napi_key_command = "/no/such/command"\n'
+
+    with pytest.raises(ConfigError, match=r"^tmdb\.api_key_command failed: "):
+        _load(tmp_path, text)
