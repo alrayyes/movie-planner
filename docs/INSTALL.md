@@ -65,8 +65,8 @@ skip the signature check:
 
 ```sh
 curl -LO https://github.com/alrayyes/movie-planner/releases/latest/download/movie-planner-VERSION-1.x86_64.rpm
-gh attestation verify movie-planner-VERSION-1.x86_64.rpm --repo alrayyes/movie-planner
-sudo rpm -i --nosignature movie-planner-VERSION-1.x86_64.rpm
+gh attestation verify movie-planner-VERSION-1.x86_64.rpm --repo alrayyes/movie-planner &&
+  sudo rpm -i --nosignature movie-planner-VERSION-1.x86_64.rpm
 ```
 
 Replace `VERSION` with the version you downloaded. Same as the `.deb`:

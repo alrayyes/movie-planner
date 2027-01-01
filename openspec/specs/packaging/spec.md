@@ -20,7 +20,8 @@ an `.rpm` file as release assets, each matching the release's version.
 The system SHALL make `movie-planner` runnable immediately after
 `dpkg -i` (or the `.deb`) or `rpm -i` (the `.rpm`) completes, without
 the user separately installing Python or any of the project's Python
-dependencies.
+dependencies. The `.rpm` isn't signed, so an `rpm` that enforces signatures
+needs `--nosignature`.
 
 #### Scenario: Fresh machine, no Python installed
 - **WHEN** a user with no Python interpreter installed runs
