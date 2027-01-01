@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.38.3](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.38.2...movie-planner-v1.38.3) (2027-01-01)
+
+
+### Bug Fixes
+
+* keep web app properties on push ([#647](https://github.com/alrayyes/movie-planner/issues/647)) ([f342de3](https://github.com/alrayyes/movie-planner/commit/f342de3426cc9ecbaa68ae4f8f9005b8e2436cad))
+
 ## [1.38.2](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.38.1...movie-planner-v1.38.2) (2027-01-01)
 
 
