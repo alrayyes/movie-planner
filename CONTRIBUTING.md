@@ -261,6 +261,12 @@ squash merge defaults its commit message to the pull request title, so this
 is the only check standing between a badly titled pull request and a bad
 message on `main`.
 
+`fix:` and `feat:` cut a release, so `scripts/check_release_type.py` rejects
+either on a change that only touches CI or tests: `tests/`, `.github/`,
+`docker/`, `lefthook.yml` and the CI scripts. Use `test:` or `ci:` there. It
+runs in the `commit-msg` hook, on every commit of a pull request, and on the
+title.
+
 Once a pull request's checks are green, squash-merge it and delete the
 branch. [release-please](https://github.com/googleapis/release-please)
 reads the Conventional Commits on `main` and keeps a release pull request
