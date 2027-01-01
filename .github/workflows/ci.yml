@@ -165,6 +165,7 @@ jobs:
           cp unit.xml site/reports/tests/unit.xml
           python3 scripts/tests-index.py site/reports/tests
           cp -r htmlcov/. site/reports/coverage/
+          python3 scripts/coverage-page.py site/reports/coverage
           cp coverage.xml site/reports/coverage/coverage.xml
           # .coverage is a dotfile, which neither upload action carries.
           cp .coverage site/reports/coverage/coverage.sqlite
