@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.38.2](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.38.1...movie-planner-v1.38.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* **deps:** bump python from `416f0db` to `4d84f2a` ([#639](https://github.com/alrayyes/movie-planner/issues/639)) ([18d429b](https://github.com/alrayyes/movie-planner/commit/18d429b8681d51941a8163433f90dab79180b1b7))
+* escape the text in X- properties ([#635](https://github.com/alrayyes/movie-planner/issues/635)) ([4d11995](https://github.com/alrayyes/movie-planner/commit/4d11995f3e00afe0478a489385066fe59e7479f1))
+* give Nix and AUR the released version ([#638](https://github.com/alrayyes/movie-planner/issues/638)) ([b6f7407](https://github.com/alrayyes/movie-planner/commit/b6f740773f02014f3874aa67fac09b23dbe217a8))
+
 ## [1.38.1](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.38.0...movie-planner-v1.38.1) (2027-01-01)
 
 
