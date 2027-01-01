@@ -5,4 +5,5 @@
 *.ico binary
 uv.lock -diff
 bun.lock -diff
+flake.lock -diff
 *.sh text eol=lf
