@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.39.2](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.39.1...movie-planner-v1.39.2) (2027-01-01)
+
+
+### Documentation
+
+* write down the test tiers for agents ([#663](https://github.com/alrayyes/movie-planner/issues/663)) ([a23d89f](https://github.com/alrayyes/movie-planner/commit/a23d89f63f47085296160dd2fbd5b5ad516718c1))
+
 ## [1.39.1](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.39.0...movie-planner-v1.39.1) (2027-01-01)
 
 
