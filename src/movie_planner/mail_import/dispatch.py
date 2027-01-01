@@ -34,16 +34,14 @@ def dispatch(envelope: MailEnvelope, chains: tuple[ChainConfig, ...]) -> Dispatc
         return DispatchResult(envelope=envelope, row=None)
 
     try:
-        # check=False is subprocess.run's own default, and `if check:`
-        # treats None the same as False - mutating this to None, or
-        # dropping the kwarg entirely, is provably equivalent, not a
-        # gap (issue #289).
+        # check=False is subprocess.run's own default, so None or dropping it
+        # can't be told apart. check=True can, and the nonzero-exit tests cover it.
         result = subprocess.run(  # nosec B603
             shlex.split(chain.translate),
             input=json.dumps(envelope_to_json(envelope)),
             capture_output=True,
             text=True,
-            check=False,
+            check=False,  # pragma: no mutate
         )
     except OSError:
         return DispatchResult(envelope=envelope, row=None)

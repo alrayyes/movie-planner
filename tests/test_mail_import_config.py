@@ -200,6 +200,30 @@ def test_load_config_requires_at_least_one_chain(tmp_path: Path) -> None:
     assert str(exc_info.value) == "config needs at least one [[chains]] entry"
 
 
+@pytest.mark.parametrize("chains", ["[]", '"pathe"'])
+def test_load_config_rejects_chains_that_are_not_a_filled_list(tmp_path: Path, chains: str) -> None:
+    config_path = tmp_path / "config.toml"
+    config_path.write_text(
+        f"""
+chains = {chains}
+
+[mail]
+source = "imap"
+
+[mail.imap]
+host = "127.0.0.1"
+port = 1143
+username = "me@example.com"
+password = "hunter2"
+"""
+    )
+
+    with pytest.raises(MailConfigError) as exc_info:
+        load_config(config_path)
+
+    assert str(exc_info.value) == "config needs at least one [[chains]] entry"
+
+
 def test_load_config_rejects_a_non_table_chain(tmp_path: Path) -> None:
     config_path = tmp_path / "config.toml"
     config_path.write_text(

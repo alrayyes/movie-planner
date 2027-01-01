@@ -108,6 +108,17 @@ def test_dispatch_script_exits_nonzero_is_unrecognized(tmp_path: Path) -> None:
     assert result.envelope == _ENVELOPE
 
 
+def test_dispatch_translate_command_that_cannot_run_is_unrecognized(tmp_path: Path) -> None:
+    # A typo in the configured command must not lose the email.
+    missing = str(tmp_path / "no-such-translate-script")
+    chains = (ChainConfig(sender_domain="example-chain.com", translate=missing),)
+
+    result = dispatch(_ENVELOPE, chains)
+
+    assert result.row is None
+    assert result.envelope == _ENVELOPE
+
+
 def test_dispatch_script_prints_invalid_json_is_unrecognized(tmp_path: Path) -> None:
     translate = _write_script(tmp_path, _INVALID_JSON_SCRIPT)
     chains = (ChainConfig(sender_domain="example-chain.com", translate=translate),)

@@ -15,9 +15,6 @@
   "src/movie_planner/config.py": {
     "survived": 15
   },
-  "src/movie_planner/config_file.py": {
-    "survived": 3
-  },
   "src/movie_planner/display.py": {
     "survived": 32
   },
@@ -30,12 +27,6 @@
   "src/movie_planner/mail_import/cli.py": {
     "no tests": 1,
     "survived": 11
-  },
-  "src/movie_planner/mail_import/config.py": {
-    "survived": 2
-  },
-  "src/movie_planner/mail_import/dispatch.py": {
-    "survived": 2
   },
   "src/movie_planner/mail_import/envelope.py": {
     "survived": 27
