@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.40.0](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.39.2...movie-planner-v1.40.0) (2027-01-01)
+
+
+### Features
+
+* fill the room type from Pathé confirmations ([#666](https://github.com/alrayyes/movie-planner/issues/666)) ([86249fd](https://github.com/alrayyes/movie-planner/commit/86249fd63b1f85a63341899160b9d24c3e3a6e32))
+* show an unexpected error as one sentence ([#662](https://github.com/alrayyes/movie-planner/issues/662)) ([f294717](https://github.com/alrayyes/movie-planner/commit/f29471745b993b622a79ee1c322da02f28df3fcc))
+
+
+### Documentation
+
+* stop citing tickets in docs and help ([#667](https://github.com/alrayyes/movie-planner/issues/667)) ([fca295e](https://github.com/alrayyes/movie-planner/commit/fca295e94ca549c48545bb356cbf24416b138a8a))
+
 ## [1.39.2](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.39.1...movie-planner-v1.39.2) (2027-01-01)
 
 
