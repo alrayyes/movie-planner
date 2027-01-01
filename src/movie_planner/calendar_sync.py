@@ -6,7 +6,7 @@ decisions. Nothing here ever reads the calendar back into the store.
 import logging
 import re
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time
 from importlib.metadata import version
@@ -156,32 +156,92 @@ _UNREPORTED_PROPERTIES = frozenset(
 )
 
 
+def _values(component: icalendar.Component, name: str) -> list[bytes]:
+    value = component.get(name, [])
+    return [item.to_ical() for item in (value if isinstance(value, list) else [value])]
+
+
+def _text_value(component: icalendar.Component, name: str) -> str:
+    value = component[name]
+    return unescape_text(str(value[0] if isinstance(value, list) else value))
+
+
+def _web_values(entry: Entry) -> dict[str, str | None]:
+    """What the web app keeps in its own properties for values the CLI
+    only writes into DESCRIPTION. Its own take priority there.
+    """
+    return {
+        "X-NOTES": entry.notes,
+        "X-SYNOPSIS": entry.plot,
+        "X-AWARDS": entry.awards,
+        "X-RELEASED": entry.released,
+        "X-RATING-IMDB": entry.imdb_rating,
+        "X-RATING-ROTTEN-TOMATOES": entry.rotten_tomatoes_rating,
+        "X-RATING-METACRITIC": entry.metacritic_rating,
+        "X-LETTERBOXD-URL": entry.letterboxd_url,
+        "X-LETTERBOXD-RATING": entry.letterboxd_rating,
+    }
+
+
+def _warn_about_web_values(
+    event: icalendar.Component, title: str, web_values: Mapping[str, str | None]
+) -> None:
+    # The web app removes DESCRIPTION when it saves, and copies every value
+    # in it to its own properties. One that's missing was cleared there.
+    saved_by_web = str(event.get("X-LAST-MODIFIED-BY", "")) == "web" and "DESCRIPTION" not in event
+    for name, value in web_values.items():
+        if name in event:
+            shown = _text_value(event, name)
+            # With nothing of its own, the CLI has nothing being hidden.
+            if value and shown != value:
+                logger.warning(
+                    "%s: the web app keeps showing its own %s '%s'; change it there.",
+                    title,
+                    name,
+                    shown,
+                )
+        elif saved_by_web and value:
+            logger.warning("%s: the web app will show %s again, which it didn't have.", title, name)
+
+
 def _changes(event: icalendar.Component, replacement: icalendar.Component, name: str) -> bool:
     # The web app drops DESCRIPTION on every edit, so re-adding it is no news.
     # Any other property it left out was cleared, and this would bring it back.
     if name not in event:
         return name in replacement and name != "DESCRIPTION"
-    return name not in replacement or event[name].to_ical() != replacement[name].to_ical()
+    if name == "DTEND" and _values(event, name) == _values(event, "DTSTART"):
+        # How the web app writes a viewing that has no end time.
+        return name in replacement
+    return _values(event, name) != _values(replacement, name)
 
 
-def _merge(existing: str, new: str, owned: frozenset[str]) -> str:
+def _merge(
+    existing: str, new: str, owned: frozenset[str], web_values: Mapping[str, str | None]
+) -> str:
     """The existing event with the CLI's own properties replaced by the new
     ones, so anything another app added stays (movie-planner#605).
     """
     calendar = icalendar.Calendar.from_ical(existing)
-    event = calendar.walk("VEVENT")[0]
+    events = calendar.walk("VEVENT")
+    # An override of one occurrence can come before the event itself.
+    event = next((e for e in events if "RECURRENCE-ID" not in e), events[0])
     replacement = icalendar.Calendar.from_ical(new).walk("VEVENT")[0]
     owned = owned | _STANDARD_PROPERTIES
+    _warn_about_web_values(event, str(replacement["SUMMARY"]), web_values)
     if str(event.get("X-LAST-MODIFIED-BY", "")) == "web":
         changed = sorted(
             name for name in owned - _UNREPORTED_PROPERTIES if _changes(event, replacement, name)
         )
         if changed:
             logger.warning(
-                "%s was edited in the web app; this push changes %s. "
-                "Run `sync pull` first to keep those edits.",
+                "%s was edited in the web app; this push changed %s.",
                 replacement["SUMMARY"],
-                ", ".join(changed),
+                ", ".join(
+                    f"{name} (was '{_text_value(event, name)}')"
+                    if name.startswith("X-") and name in event
+                    else name
+                    for name in changed
+                ),
             )
     for name in owned:
         event.pop(name, None)
@@ -242,10 +302,17 @@ class CalendarClient:
     def create_event(self, ical_text: str) -> None:
         self._calendar.add_event(ical=ical_text)
 
-    def update_event(self, uid: str, ical_text: str, *, owned: frozenset[str]) -> None:
+    def update_event(
+        self,
+        uid: str,
+        ical_text: str,
+        *,
+        owned: frozenset[str],
+        web_values: Mapping[str, str | None] | None = None,
+    ) -> None:
         """`owned` names the X- properties the CLI writes, set or not."""
         event = self._calendar.event_by_uid(uid)
-        event.data = _merge(event.data, ical_text, owned)
+        event.data = _merge(event.data, ical_text, owned, web_values or {})
         event.save()
 
     def delete_event(self, uid: str) -> None:
@@ -460,7 +527,9 @@ class CalendarSync:
         )
         logger.debug("Calendar push (update, uid=%s):\n%s", entry.caldav_uid, ical_text)
         try:
-            self._client.update_event(entry.caldav_uid, ical_text, owned=frozenset(values))
+            self._client.update_event(
+                entry.caldav_uid, ical_text, owned=frozenset(values), web_values=_web_values(entry)
+            )
         except NotFoundError:
             # The calendar no longer has this UID - wiped or rebuilt
             # out-of-band (movie-planner#166). Treat the entry as never

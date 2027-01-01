@@ -1,8 +1,10 @@
 import logging
 import uuid
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import date, datetime, time
 from pathlib import Path
+from typing import Any, cast
 
 import icalendar
 import pytest
@@ -12,6 +14,7 @@ from movie_planner.calendar_sync import (
     CalendarClient,
     CalendarSync,
     CalendarSyncError,
+    _web_values,
     build_description,
     build_vevent,
 )
@@ -1637,3 +1640,193 @@ def test_every_push_is_marked_as_the_clis(store: Store) -> None:
 
     assert "X-LAST-MODIFIED-BY:cli" in event.data
     assert "X-LAST-MODIFIED-BY:web" not in event.data
+
+
+def _pushed_over(store: Store, caplog: pytest.LogCaptureFixture, *lines: str, notes: str) -> str:
+    """Pushes an entry, edits the event as the web app would, pushes again."""
+    calendar = FakeCalendar()
+    medium = store.add_medium("cinema", is_physical_place=True)
+    entry = store.create_entry(title="Dune", date=date(2026, 1, 1), medium_id=medium.id)
+    sync = CalendarSync(store, CalendarClient(calendar))
+    entry = sync.push_new(entry, venue=None)
+    assert entry.caldav_uid is not None
+    event = calendar.events_by_uid[entry.caldav_uid]
+    added = "".join(f"{line}\r\n" for line in lines)
+    event.data = event.data.replace("X-LAST-MODIFIED-BY:cli\r\n", added)
+    caplog.clear()
+    sync.push_update(replace(entry, notes=notes), venue=None)
+    return event.data
+
+
+@pytest.mark.parametrize("marker", ["web", "cli"])
+def test_update_says_the_web_app_keeps_showing_its_own_notes(
+    store: Store, caplog: pytest.LogCaptureFixture, marker: str
+) -> None:
+    data = _pushed_over(
+        store, caplog, f"X-LAST-MODIFIED-BY:{marker}", "X-NOTES:from web", notes="from cli"
+    )
+
+    assert "X-NOTES:from web" in data
+    assert "keeps showing its own X-NOTES 'from web'" in caplog.text
+
+
+def test_update_is_quiet_when_the_web_app_holds_the_same_notes(
+    store: Store, caplog: pytest.LogCaptureFixture
+) -> None:
+    _pushed_over(store, caplog, "X-LAST-MODIFIED-BY:web", "X-NOTES:same", notes="same")
+
+    assert "X-NOTES" not in caplog.text
+
+
+def test_update_warns_that_notes_cleared_in_the_web_app_come_back(
+    store: Store, caplog: pytest.LogCaptureFixture
+) -> None:
+    _pushed_over(store, caplog, "X-LAST-MODIFIED-BY:web", notes="old note")
+
+    assert "will show X-NOTES again" in caplog.text
+
+
+def test_update_warning_carries_the_value_being_overwritten(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    _updated(
+        _event("SUMMARY:Dune", "DTSTART:20260101T120000", "X-ROW:9", "X-LAST-MODIFIED-BY:web"),
+        **{"X-ROW": "3"},
+    )
+
+    assert "X-ROW (was '9')" in caplog.text
+    assert "sync pull" not in caplog.text
+
+
+def test_update_ignores_an_end_equal_to_the_start(caplog: pytest.LogCaptureFixture) -> None:
+    _updated(
+        _event(
+            "SUMMARY:Dune",
+            "DTSTART:20260101T120000",
+            "DTEND:20260101T120000",
+            "X-LAST-MODIFIED-BY:web",
+        )
+    )
+
+    assert "DTEND" not in caplog.text
+
+
+def test_update_copes_with_a_repeated_property() -> None:
+    data = _updated(
+        _event(
+            "SUMMARY:Dune",
+            "DTSTART:20260101T120000",
+            "X-ROW:8",
+            "X-ROW:9",
+            "X-LAST-MODIFIED-BY:web",
+        ),
+        **{"X-ROW": "3"},
+    )
+
+    assert data.count("X-ROW:") == 1
+
+
+_WEB_FIELDS = {
+    "X-NOTES": "notes",
+    "X-SYNOPSIS": "plot",
+    "X-AWARDS": "awards",
+    "X-RELEASED": "released",
+    "X-RATING-IMDB": "imdb_rating",
+    "X-RATING-ROTTEN-TOMATOES": "rotten_tomatoes_rating",
+    "X-RATING-METACRITIC": "metacritic_rating",
+    "X-LETTERBOXD-URL": "letterboxd_url",
+    "X-LETTERBOXD-RATING": "letterboxd_rating",
+}
+
+
+@pytest.mark.parametrize(("name", "field"), _WEB_FIELDS.items())
+@pytest.mark.parametrize(
+    ("web_lines", "message"),
+    [
+        (["{name}:web"], "Dune: the web app keeps showing its own {name} 'web'; change it there."),
+        ([], "Dune: the web app will show {name} again, which it didn't have."),
+    ],
+)
+def test_update_names_each_value_the_web_app_holds_itself(
+    caplog: pytest.LogCaptureFixture,
+    name: str,
+    field: str,
+    web_lines: list[str],
+    message: str,
+) -> None:
+    calendar = FakeCalendar()
+    lines = [line.format(name=name) for line in web_lines]
+    calendar.events_by_uid["uid-1"] = FakeEvent(
+        data=_event("SUMMARY:Dune", "DTSTART;VALUE=DATE:20260101", "X-LAST-MODIFIED-BY:web", *lines)
+    )
+    entry = replace(
+        Entry(id=1, title="Dune", date=date(2026, 1, 1), medium_id=1), **cast(Any, {field: "cli"})
+    )
+
+    CalendarClient(calendar).update_event(
+        "uid-1",
+        build_vevent(
+            uid="uid-1",
+            title="Dune",
+            entry_date=date(2026, 1, 1),
+            start_time=None,
+            end_time=None,
+            venue=None,
+        ),
+        owned=frozenset(),
+        web_values=_web_values(entry),
+    )
+
+    assert caplog.messages == [message.format(name=name)]
+
+
+@pytest.mark.parametrize("lines", [["X-LAST-MODIFIED-BY:cli"], []])
+def test_update_says_nothing_returns_unless_the_web_app_saved_the_event(
+    store: Store, caplog: pytest.LogCaptureFixture, lines: list[str]
+) -> None:
+    _pushed_over(store, caplog, *lines, notes="new")
+
+    assert caplog.messages == []
+
+
+def test_update_reports_a_web_edit_in_one_exact_line(caplog: pytest.LogCaptureFixture) -> None:
+    _updated(
+        _event(
+            "SUMMARY:Dune",
+            "DTSTART;VALUE=DATE:20260101",
+            "X-ROW:8",
+            "X-ROW:9",
+            "X-SEAT:4",
+            "X-LAST-MODIFIED-BY:web",
+        ),
+        **{"X-ROW": "3", "X-SEAT": "5"},
+    )
+
+    assert caplog.messages == [
+        "Dune was edited in the web app; this push changed X-ROW (was '8'), X-SEAT (was '4')."
+    ]
+
+
+def test_update_does_not_report_the_description_the_web_app_dropped(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    data = _updated(
+        _event("SUMMARY:Dune", "DTSTART;VALUE=DATE:20260101", "X-LAST-MODIFIED-BY:web"),
+        DESCRIPTION="Notes: hi",
+    )
+
+    assert "DESCRIPTION:Notes: hi" in data
+    assert caplog.messages == []
+
+
+def test_update_changes_the_event_not_an_override_of_one_occurrence() -> None:
+    override = "UID:uid-1\r\nRECURRENCE-ID:20260108T120000\r\nSUMMARY:Override"
+    data = _updated(
+        "\r\n".join(
+            ["BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", override, "END:VEVENT"]
+            + ["BEGIN:VEVENT", "UID:uid-1", "SUMMARY:Old", "END:VEVENT", "END:VCALENDAR", ""]
+        )
+    )
+
+    assert "SUMMARY:Override" in data
+    assert "SUMMARY:Old" not in data

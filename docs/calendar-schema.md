@@ -335,7 +335,15 @@ An update changes the event that's already there. The CLI replaces
 ones it has no value for. Everything else stays: other `X-*` properties,
 other standard properties and alarms. If the event says
 `X-LAST-MODIFIED-BY:web`, the CLI warns which of its values the push
-changes, including one the web app had cleared.
+changed, including one the web app had cleared, and gives the old `X-*`
+values.
+
+Notes, synopsis, awards, release date, ratings and Letterboxd are only in
+`DESCRIPTION` as far as the CLI is concerned. The web app copies them to
+its own `X-*` properties (`X-NOTES`, `X-SYNOPSIS` and so on) and shows
+those first. The CLI leaves them alone and `sync pull` doesn't read them.
+It warns when its own value differs, because the web app won't show it,
+and when a push brings back one that was cleared there.
 
 Aside from that and `sync pull` (below), movie-planner never reads the
 calendar back. movie-planner-web (a separate, read/write consumer) parses
