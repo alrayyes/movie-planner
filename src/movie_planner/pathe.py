@@ -55,6 +55,12 @@ _HTML_LEGACY_AUDITORIUM_RE = re.compile(
 )
 
 
+# Only formats that name one product: a bare "Dolby" could be Cinema or
+# Atmos, so it stays empty rather than guessed.
+_ROOM_TYPES = ("IMAX", "Dolby Cinema", "Dolby Atmos", "4DX", "ScreenX")
+_ROOM_LINES = ("Auditorium", "Zaal")
+
+
 class PatheEmailParseError(MoviePlannerError):
     """Raised when the given content doesn't match the expected Pathé
     booking confirmation format. The message is shown to the user as-is.
@@ -80,6 +86,16 @@ class PatheBooking:
     # principle carry a letter, and neither is ever used numerically.
     row: str | None = None
     seat: str | None = None
+
+    @property
+    def room_type(self) -> str | None:
+        """The format the auditorium line names, if it names one."""
+        details = self.screening_details or ""
+        start = min((i for i in map(details.find, _ROOM_LINES) if i >= 0), default=None)
+        if start is None:
+            return None
+        room = details[start:].lower()
+        return next((name for name in _ROOM_TYPES if name.lower() in room), None)
 
 
 def _extract_body(raw: str) -> str:

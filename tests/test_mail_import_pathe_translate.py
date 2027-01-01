@@ -9,7 +9,7 @@ import pytest
 from fixtures import PATHE_BOOKING_REF, PATHE_EMAIL_MOBIEL, PATHE_EMAIL_PLAIN
 
 from movie_planner.mail_import.envelope import extract_envelope
-from movie_planner.mail_import.pathe_translate import main
+from movie_planner.mail_import.pathe_translate import _row_from_envelope, main
 
 REPO_ROOT = Path(__file__).parent.parent
 
@@ -162,3 +162,14 @@ def test_translate_takes_a_missing_year_from_the_emails_date() -> None:
 
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["date"] == "2013-06-28"
+
+
+def test_a_named_room_type_reaches_the_row() -> None:
+    envelope = {
+        "date": "2026-03-01T12:00:00+00:00",
+        "body": PATHE_EMAIL_PLAIN.replace("DOLBY", "IMAX"),
+    }
+
+    assert _row_from_envelope(envelope)["room_type"] == "IMAX"
+    envelope["body"] = PATHE_EMAIL_PLAIN
+    assert "room_type" not in _row_from_envelope(envelope)

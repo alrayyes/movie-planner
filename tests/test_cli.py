@@ -5611,3 +5611,47 @@ def test_update_refresh_metadata_marks_a_new_incomplete_answer(
     store = _store(config_path)
     assert store.omdb_answered_incomplete_ids(today=date.today()) == {entry_id}
     store.close()
+
+
+@pytest.mark.parametrize(("room", "expected"), [("IMAX", "IMAX"), ("DOLBY", None)])
+def test_from_pathe_email_fills_a_named_room_type(
+    config_path: Path,
+    calendar: FakeCalendar,
+    no_omdb_match: None,
+    tmp_path: Path,
+    room: str,
+    expected: str | None,
+) -> None:
+    email_path = tmp_path / "ticket.eml"
+    email_path.write_text(PATHE_EMAIL_PLAIN.replace("DOLBY", room))
+
+    result = runner.invoke(
+        app, ["--config", str(config_path), "from-pathe-email", str(email_path), "--yes"]
+    )
+
+    assert result.exit_code == 0, result.output
+    store = _store(config_path)
+    (entry,) = store.list_entries()
+    assert entry.room_type == expected
+    store.close()
+
+
+def test_a_resent_confirmation_keeps_a_room_type_typed_by_hand(
+    config_path: Path, calendar: FakeCalendar, no_omdb_match: None, tmp_path: Path
+) -> None:
+    email_path = tmp_path / "ticket.eml"
+    email_path.write_text(PATHE_EMAIL_PLAIN)
+    args = ["--config", str(config_path), "from-pathe-email", str(email_path), "--yes"]
+    runner.invoke(app, args)
+    store = _store(config_path)
+    (entry,) = store.list_entries()
+    store.update_entry(entry.id, room_type="Dolby Cinema")
+    store.close()
+
+    result = runner.invoke(app, args)
+
+    assert result.exit_code == 0, result.output
+    store = _store(config_path)
+    (entry,) = store.list_entries()
+    assert entry.room_type == "Dolby Cinema"
+    store.close()
