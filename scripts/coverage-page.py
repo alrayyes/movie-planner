@@ -5,7 +5,10 @@ import re
 import sys
 
 VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1">'
-BACK = '<p style="margin:.5rem 1rem"><a href="../">All reports</a></p>'
+# coverage.py's sticky header has no `top`, so without one it sticks wherever
+# the link pushes it. The link inherits its colour to stay readable in dark mode.
+STICKY = "<style>header.sticky{top:0}</style>"
+BACK = '<nav style="margin:.5rem 1rem"><a href="../" style="color:inherit">All reports</a></nav>'
 
 
 def patch(page: str) -> str | None:
@@ -16,7 +19,7 @@ def patch(page: str) -> str | None:
     if body is None or "</head>" not in page:
         return None
     page = page[: body.end()] + "\n" + BACK + page[body.end() :]
-    return page.replace("</head>", f"    {VIEWPORT}\n</head>", 1)
+    return page.replace("</head>", f"    {VIEWPORT}\n    {STICKY}\n</head>", 1)
 
 
 def main(folder: pathlib.Path) -> None:

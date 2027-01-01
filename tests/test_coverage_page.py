@@ -20,7 +20,9 @@ PAGE = """<!DOCTYPE html>
 """
 
 VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1">'
-BACK = '<a href="../">All reports</a>'
+BACK = '<nav style="margin:.5rem 1rem"><a href="../" style="color:inherit">All reports</a></nav>'
+# coverage.py's sticky header has no `top`, so it sticks wherever the link pushes it.
+STICKY = "<style>header.sticky{top:0}</style>"
 
 
 def _run(folder: Path) -> subprocess.CompletedProcess[str]:
@@ -38,6 +40,7 @@ def test_every_page_gets_a_viewport_and_a_way_back(tmp_path: Path) -> None:
     for name in ("index.html", "z_cli_py.html"):
         page = (tmp_path / name).read_text()
         assert page.index(VIEWPORT) < page.index("</head>")
+        assert page.index(STICKY) < page.index("</head>")
         assert page.index('<body class="indexfile">') < page.index(BACK) < page.index("<header>")
 
 
