@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.37.20](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.19...movie-planner-v1.37.20) (2027-01-01)
+
+
+### Bug Fixes
+
+* **ci:** merge Dependabot pull requests with RELEASE_TOKEN ([#601](https://github.com/alrayyes/movie-planner/issues/601)) ([a31992d](https://github.com/alrayyes/movie-planner/commit/a31992d09a6fd50995bf4fd2ae1f9826e05c54c8))
+
 ## [1.37.19](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.37.18...movie-planner-v1.37.19) (2026-12-25)
 
 
