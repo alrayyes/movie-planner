@@ -14,6 +14,7 @@ from datetime import date, datetime, time
 
 import icalendar
 
+from movie_planner.calendar_sync import unescape_text
 from movie_planner.store import Entry, Store
 from movie_planner.venue_locations import KNOWN_VENUE_LOCATIONS
 
@@ -46,7 +47,10 @@ class ParsedEvent:
 
 def _text(vevent: icalendar.Event, name: str) -> str | None:
     value = vevent.get(name)
-    return str(value) if value is not None else None
+    if value is None:
+        return None
+    # icalendar unescapes the properties it knows, but not `X-*` ones.
+    return unescape_text(str(value)) if name.startswith("X-") else str(value)
 
 
 def _canonical_venue_name(name: str) -> str:

@@ -699,3 +699,37 @@ def test_parsed_event_is_a_frozen_dataclass() -> None:
     )
     with pytest.raises(AttributeError):
         parsed.title = "changed"  # type: ignore[misc]
+
+
+def test_parse_event_unescapes_the_text_in_an_x_property() -> None:
+    parsed = parse_event(
+        _vevent(
+            "DTSTART;VALUE=DATE:20270101",
+            r"X-ACTORS:A\, B\; C\\D",
+            r"X-ROOM-TYPE:Dolby Atmos\, Laser",
+        )
+    )
+
+    assert parsed.actors == r"A, B; C\D"
+    assert parsed.room_type == "Dolby Atmos, Laser"
+
+
+def test_parse_event_keeps_an_x_value_written_without_escaping() -> None:
+    parsed = parse_event(_vevent("DTSTART;VALUE=DATE:20270101", r"X-ACTORS:A, B; C\D"))
+
+    assert parsed.actors == r"A, B; C\D"
+
+
+@pytest.mark.parametrize("value", ["A, B; C", r"back\slash", r"a\,b", r"a\\nb", "two\nlines"])
+def test_an_x_value_survives_a_push_and_a_pull(value: str) -> None:
+    ical = build_vevent(
+        uid="u1",
+        title="Film",
+        venue=None,
+        entry_date=date(2027, 1, 1),
+        start_time=None,
+        end_time=None,
+        extra_properties={"X-ACTORS": value},
+    )
+
+    assert parse_event(ical).actors == value

@@ -3580,7 +3580,7 @@ def test_log_fetches_full_tmdb_details_when_configured(
     ical_text = calendar.events_by_uid[entry.caldav_uid].data
     assert "X-COLLECTION:Dune Collection" in ical_text
     assert "X-CERTIFICATION:PG-13" in ical_text
-    assert "X-KEYWORDS:desert, prophecy, sandworm" in ical_text
+    assert r"X-KEYWORDS:desert\, prophecy\, sandworm" in ical_text
     assert "X-BUDGET:165000000" in ical_text
     assert "X-POPULARITY:245.318" in ical_text
     store.close()
