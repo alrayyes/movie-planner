@@ -198,7 +198,8 @@ Commas, semicolons, backslashes and newlines are backslash-escaped in
 3.3.11](https://www.rfc-editor.org/rfc/rfc5545#section-3.3.11) describes. The
 `icalendar` library only does that for the properties it knows, so
 movie-planner does both directions for its own. A backslash that starts no escape
-is read as a backslash, which keeps values written before this intact.
+is read as a backslash, which keeps values written before this intact, unless
+one happens to hold `\,`, `\;`, `\\` or `\n`: those are now read as escapes.
 
 Line-folded per RFC 5545 (75-octet limit, continuation lines start with a
 single space) - a real `LOCATION` this long always wraps like this; a
