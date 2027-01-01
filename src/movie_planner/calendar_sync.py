@@ -235,6 +235,7 @@ def _extra_properties(
         # parameter is needed the way city/country above required one.
         "X-ROW": entry.row,
         "X-SEAT": entry.seat,
+        "X-ROOM-TYPE": entry.room_type,
         # The rest of OMDb's response (issue #237) - discrete values
         # only; Plot/Awards/Released go into DESCRIPTION instead
         # (build_description below), same as ratings/Letterboxd

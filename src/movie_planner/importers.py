@@ -40,6 +40,7 @@ class ImportRow:
     source: str | None = None
     row: str | None = None
     seat: str | None = None
+    room_type: str | None = None
     # The web app's export writes the calendar event's uid and, for a viewing
     # the CLI logged, a blank medium (no X-MEDIUM was ever written). Such a row
     # is a re-import of something already stored, so a blank medium is only
@@ -178,6 +179,7 @@ def _row_from_dict(row_number: int, raw: dict[str, Any]) -> ParsedRow:
             source=raw.get("source") or None,
             row=raw.get("row") or None,
             seat=raw.get("seat") or None,
+            room_type=raw.get("room_type") or None,
             uid=uid,
             extras={
                 attr: str(raw[name]) for name, attr in EXTRA_TEXT_FIELDS.items() if raw.get(name)
@@ -449,6 +451,7 @@ def run_import(
             "source": r.source,
             "row": r.row,
             "seat": r.seat,
+            "room_type": r.room_type,
             "budget": r.budget,
             "popularity": r.popularity,
             **r.extras,

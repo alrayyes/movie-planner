@@ -877,6 +877,41 @@ def test_update_sets_notes(config_path: Path, calendar: FakeCalendar, no_omdb_ma
     store.close()
 
 
+@pytest.mark.parametrize(("value", "expected"), [("4DX", "4DX"), ("", None)])
+def test_update_sets_and_clears_the_room_type(
+    config_path: Path,
+    calendar: FakeCalendar,
+    no_omdb_match: None,
+    value: str,
+    expected: str | None,
+) -> None:
+    logged = runner.invoke(
+        app,
+        [
+            "--config",
+            str(config_path),
+            "log",
+            "--title",
+            "Dune",
+            "--date",
+            "2026-01-01",
+            "--medium",
+            "cinema",
+            "--room-type",
+            "IMAX",
+        ],
+    )
+    assert logged.exit_code == 0, logged.output
+
+    result = runner.invoke(app, ["--config", str(config_path), "update", "1", "--room-type", value])
+
+    assert result.exit_code == 0, result.output
+    store = _store(config_path)
+    (entry,) = store.list_entries()
+    assert entry.room_type == expected
+    store.close()
+
+
 # --- list ---
 
 
@@ -3798,6 +3833,7 @@ def test_sync_pull_approved_new_candidate_persists_every_parsed_field(
             "X-POSTER-URL": "https://example.com/poster.jpg",
             "X-ROW": "5",
             "X-SEAT": "12",
+            "X-ROOM-TYPE": "IMAX",
         },
     )
     calendar.add_event(ical)
@@ -3811,6 +3847,7 @@ def test_sync_pull_approved_new_candidate_persists_every_parsed_field(
     assert entry.end_time == time(21, 45)
     assert entry.row == "5"
     assert entry.seat == "12"
+    assert entry.room_type == "IMAX"
     assert entry.director == "Denis Villeneuve"
     assert entry.actors == "Amy Adams"
     assert entry.genre == "Sci-Fi"
@@ -3953,6 +3990,7 @@ def test_sync_pull_approved_changed_candidate_persists_every_parsed_field(
             "X-POSTER-URL": "https://example.com/poster2.jpg",
             "X-ROW": "9",
             "X-SEAT": "3",
+            "X-ROOM-TYPE": "4DX",
         },
     )
     calendar.events_by_uid[uid].data = ical
@@ -3968,6 +4006,7 @@ def test_sync_pull_approved_changed_candidate_persists_every_parsed_field(
     assert updated.end_time == time(21, 45)
     assert updated.row == "9"
     assert updated.seat == "3"
+    assert updated.room_type == "4DX"
     assert updated.director == "Denis Villeneuve"
     assert updated.actors == "Zendaya"
     assert updated.genre == "Sci-Fi"

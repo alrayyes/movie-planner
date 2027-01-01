@@ -113,6 +113,10 @@ either.
     other place this text shows up (in `DESCRIPTION`, free-form,
     combined with the auditorium/format) - these two properties are
     the structured equivalent, not a replacement for it.
+  - **`X-ROOM-TYPE`** — the kind of room the viewing was in, as one
+    free-text string (`IMAX`, `Dolby Cinema`, `4DX`). Both this tool and
+    movie-planner-web may write it. Absent when unknown, never guessed,
+    and there is no fixed list of values.
   - **`X-RATED`**, **`X-RUNTIME`**, **`X-MOVIE-LANGUAGE`**,
     **`X-MOVIE-COUNTRY`**, **`X-METASCORE`**, **`X-IMDB-VOTES`**,
     **`X-DVD`**, **`X-BOX-OFFICE`**, **`X-PRODUCTION`**, **`X-WEBSITE`**
@@ -345,8 +349,8 @@ Only the same structured fields this document already describes are
 ever read back or compared: `SUMMARY`, `DTSTART`/`DTEND`, `LOCATION`
 (resolved to a venue name the same way `Store.get_or_create_venue`
 already does, alias resolution included), and the `X-DIRECTOR`/
-`X-ACTORS`/`X-GENRE`/`X-YEAR`/`X-POSTER-URL`/`X-ROW`/`X-SEAT`
-properties. `DESCRIPTION` is never parsed - ratings, Letterboxd, chain,
+`X-ACTORS`/`X-GENRE`/`X-YEAR`/`X-POSTER-URL`/`X-ROW`/`X-SEAT`/
+`X-ROOM-TYPE` properties. `DESCRIPTION` is never parsed - ratings, Letterboxd, chain,
 and notes have no reliable per-field boundary in that free text, so
 they're left alone entirely: unset on a new candidate, unchanged on a
 changed one. A candidate new entry's medium (a required field with no

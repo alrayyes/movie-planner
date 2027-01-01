@@ -87,6 +87,8 @@ def format_entry(entry: Entry, *, medium_name: str, venue: Venue | None) -> str:
             if venue.country:
                 location += f", {venue.country}"
     lines.append(location)
+    if entry.room_type:
+        lines.append(f"  Room: {entry.room_type}")
 
     if entry.release_year:
         lines.append(f"  Year: {entry.release_year}")

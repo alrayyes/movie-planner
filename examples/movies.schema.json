@@ -110,6 +110,10 @@
         "seat": {
           "type": "string",
           "description": "Seat number, as text - same provenance as row."
+        },
+        "room_type": {
+          "type": "string",
+          "description": "Kind of room, as free text (for example IMAX, Dolby Cinema, 4DX). Left out when unknown."
         }
       },
       "if": {
