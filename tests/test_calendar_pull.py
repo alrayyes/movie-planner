@@ -16,7 +16,7 @@ from movie_planner.calendar_pull import (
     detect_candidates,
     parse_event,
 )
-from movie_planner.calendar_sync import build_vevent
+from movie_planner.calendar_sync import build_vevent, escape_text, unescape_text
 from movie_planner.store import Entry, Store
 
 # --- #391: a viewing's time is the wall-clock time the viewer logged ---
@@ -733,3 +733,41 @@ def test_an_x_value_survives_a_push_and_a_pull(value: str) -> None:
     )
 
     assert parse_event(ical).actors == value
+
+
+@pytest.mark.parametrize(
+    ("plain", "escaped"),
+    [("a;b", r"a\;b"), ("a,b", r"a\,b"), ("a\\b", r"a\\b"), ("a\r\nb", r"a\nb")],
+)
+def test_escape_text_writes_the_rfc_5545_form(plain: str, escaped: str) -> None:
+    assert escape_text(plain) == escaped
+
+
+def test_unescape_text_reads_a_capital_n_as_a_newline() -> None:
+    assert unescape_text(r"a\Nb") == "a\nb"
+
+
+def test_parse_event_does_not_unescape_a_title_a_second_time() -> None:
+    ical = build_vevent(
+        uid="u1",
+        title=r"a\,b",
+        venue=None,
+        entry_date=date(2027, 1, 1),
+        start_time=None,
+        end_time=None,
+    )
+
+    assert parse_event(ical).title == r"a\,b"
+
+
+def test_parse_event_does_not_unescape_a_venue_a_second_time() -> None:
+    ical = build_vevent(
+        uid="u1",
+        title="Film",
+        venue=r"a\,b",
+        entry_date=date(2027, 1, 1),
+        start_time=None,
+        end_time=None,
+    )
+
+    assert parse_event(ical).venue_name == r"a\,b"

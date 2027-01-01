@@ -86,11 +86,8 @@ def escape_text(value: str) -> str:
 def unescape_text(value: str) -> str:
     """The reverse, in one pass so an escaped backslash isn't read twice. A
     backslash that starts no escape stays, for values written before this."""
-    return re.sub(
-        r"\\([nN,;\\])",
-        lambda match: "\n" if match[1] in "nN" else match[1],
-        value,
-    )
+    newlines = {"n": "\n", "N": "\n"}
+    return re.sub(r"\\([nN,;\\])", lambda match: newlines.get(match[1], match[1]), value)
 
 
 def build_vevent(
