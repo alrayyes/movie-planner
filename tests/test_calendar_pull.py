@@ -913,3 +913,10 @@ def test_a_letterboxd_rating_without_a_url_is_not_offered_as_a_clear(store: Stor
     _web_entry(store, letterboxd_rating="4")
 
     assert _diffs(store, _web_event({"X-LAST-MODIFIED-BY": "web"})) == {}
+
+
+@pytest.mark.parametrize("stored", ["a\r\nb", "a\rb"])
+def test_line_endings_alone_are_not_a_web_change(store: Store, stored: str) -> None:
+    _web_entry(store, notes=stored)
+
+    assert _diffs(store, _web_event(_SAVED_BY_WEB | {"X-NOTES": "a\nb"})) == {}

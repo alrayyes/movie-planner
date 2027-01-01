@@ -75,13 +75,18 @@ def build_description(
     return "\n".join(lines) if lines else None
 
 
+def unix_newlines(value: str) -> str:
+    return value.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def escape_text(value: str) -> str:
     """RFC 5545 section 3.3.11 TEXT escaping. icalendar applies it to the
     properties it knows and leaves `X-*` ones alone, but movie-planner-web
     escapes those too, so we do."""
-    for plain, escaped in (("\\", "\\\\"), (";", "\\;"), (",", "\\,"), ("\r\n", "\\n")):
+    value = unix_newlines(value)
+    for plain, escaped in (("\\", "\\\\"), (";", "\\;"), (",", "\\,"), ("\n", "\\n")):
         value = value.replace(plain, escaped)
-    return value.replace("\n", "\\n")
+    return value
 
 
 def unescape_text(value: str) -> str:
@@ -188,7 +193,7 @@ def web_copy(value: str) -> str | None:
     """What the web app can take of a value from DESCRIPTION: its first
     line, trimmed.
     """
-    return value.split("\n", 1)[0].strip() or None
+    return unix_newlines(value).split("\n", 1)[0].strip() or None
 
 
 def _saved_by_web(event: icalendar.Component) -> bool:
@@ -222,7 +227,7 @@ def _update_web_values(
     for name, value in web_values.items():
         if name not in event or not value:
             continue
-        if _text_value(event, name) not in (value, web_copy(value)):
+        if _text_value(event, name) not in (unix_newlines(value), web_copy(value)):
             changed.append(name)
         event.pop(name)
         event[name] = icalendar.vUnknown(escape_text(value))
@@ -257,6 +262,14 @@ def _merge(
     # Read before the web app's copies are overwritten.
     previous = {name: _text_value(event, name) for name in web_values if name in event}
     rewritten = _update_web_values(event, web_values)
+    if rewritten and not saved_by_web:
+        # An older release kept the copy when it pushed, so this can be a web
+        # edit that was never pulled. Printing it is all that saves it.
+        logger.warning(
+            "%s: this push replaced the web app's own %s.",
+            replacement["SUMMARY"],
+            ", ".join(f"{name} (was '{previous[name]}')" for name in sorted(rewritten)),
+        )
     if saved_by_web:
         changed = sorted(
             [name for name in owned - _UNREPORTED_PROPERTIES if _changes(event, replacement, name)]

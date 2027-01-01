@@ -1668,7 +1668,19 @@ def test_update_rewrites_the_web_apps_own_copy(
 
     assert "X-NOTES:from cli\\, new\r\n" in data
     assert data.count("X-NOTES") == 1
-    assert ("changed X-NOTES (was 'from web')" in caplog.text) is (marker == "web")
+    said = "changed X-NOTES (was 'from web')"
+    unmarked = "replaced the web app's own X-NOTES (was 'from web')"
+    assert (said if marker == "web" else unmarked) in caplog.text
+
+
+@pytest.mark.parametrize("stored", ["a\r\nb", "a\rb"])
+def test_update_is_quiet_when_only_the_line_endings_differ(
+    store: Store, caplog: pytest.LogCaptureFixture, stored: str
+) -> None:
+    data = _pushed_over(store, caplog, "X-LAST-MODIFIED-BY:web", "X-NOTES:a\\nb", notes=stored)
+
+    assert "X-NOTES:a\\nb" in data
+    assert "X-NOTES" not in caplog.text
 
 
 def test_update_keeps_a_web_value_the_cli_does_not_hold(

@@ -345,9 +345,11 @@ shows those first. So a push also writes the stored value over each of
 those properties the event already has. It doesn't add them, and it
 leaves one alone when the CLI holds no value, since the web app looks
 some up itself. Clearing a value in the CLI therefore doesn't clear the
-web app's copy. Run `sync pull` before you push if you've edited in the
-web app: a push overwrites those edits and warns with the old value.
-`sync pull` reads these properties (below).
+web app's copy. A push replaces a copy that differs and prints the old
+value. Run `sync pull` first if you've edited in the web app, so you can
+keep the edit. Pull only reads an event the web app saved last: if an
+older version pushed after your edit, the printed value is the only
+record of it. `sync pull` reads these properties (below).
 
 Aside from that and `sync pull` (below), movie-planner never reads the
 calendar back. movie-planner-web (a separate, read/write consumer) parses

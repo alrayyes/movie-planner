@@ -14,7 +14,7 @@ from datetime import date, datetime, time
 
 import icalendar
 
-from movie_planner.calendar_sync import unescape_text, web_copy
+from movie_planner.calendar_sync import unescape_text, unix_newlines, web_copy
 from movie_planner.store import Entry, Store
 from movie_planner.venue_locations import KNOWN_VENUE_LOCATIONS
 
@@ -265,7 +265,7 @@ def _diff_web_fields(entry: Entry, parsed: ParsedEvent) -> list[FieldDiff]:
         stored: str | None = getattr(entry, name)
         if stored == value:
             continue
-        if stored and value == web_copy(stored):
+        if stored and value in (unix_newlines(stored), web_copy(stored)):
             continue
         # DESCRIPTION never carries this one, so the web app never had it.
         if name == "letterboxd_rating" and value is None and not entry.letterboxd_url:
