@@ -15,6 +15,7 @@ from typing import Annotated
 import typer
 
 from movie_planner import config_file
+from movie_planner.errors import run
 from movie_planner.mail_import.config import (
     ImapSource,
     MailConfigError,
@@ -35,7 +36,11 @@ from movie_planner.mail_import.imap_client import ImapMailClient
 from movie_planner.mail_import.maildir_client import MaildirMailClient
 from movie_planner.mail_import.mbox_client import MboxMailClient
 
-app = typer.Typer(help="Fetches cinema booking confirmations from a mailbox and emits import.json.")
+app = typer.Typer(
+    help="Fetches cinema booking confirmations from a mailbox and emits import.json.",
+    # A traceback gets pasted into bug reports; locals hold the mailbox password.
+    pretty_exceptions_show_locals=False,
+)
 
 _DEFAULT_CHAIN_SENDER_DOMAIN = "service.pathe.nl"
 _DEFAULT_CHAIN_TRANSLATE = "pathe-translate"
@@ -456,4 +461,4 @@ def fetch(
 
 
 def main() -> None:
-    app()
+    run(app, hint="set MOVIE_PLANNER_DEBUG=1")

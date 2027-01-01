@@ -1,22 +1,78 @@
+import contextlib
+import io
 import json
 import subprocess  # nosec B404
 import sys
 from pathlib import Path
 
-from fixtures import PATHE_BOOKING_REF, PATHE_EMAIL_PLAIN
+import pytest
+from fixtures import PATHE_BOOKING_REF, PATHE_EMAIL_MOBIEL, PATHE_EMAIL_PLAIN
+
+from movie_planner.mail_import.envelope import extract_envelope
+from movie_planner.mail_import.pathe_translate import main
 
 REPO_ROOT = Path(__file__).parent.parent
 
 
 def _run(stdin_text: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(  # nosec B603
+    """Run the tool in this process, where coverage and mutation testing see it."""
+    stdout, stderr, code = io.StringIO(), io.StringIO(), 0
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sys, "stdin", io.StringIO(stdin_text))
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            try:
+                main()
+            except SystemExit as e:
+                code = int(str(e.code))
+    return subprocess.CompletedProcess([], code, stdout.getvalue(), stderr.getvalue())
+
+
+def test_translate_runs_as_a_module() -> None:
+    result = subprocess.run(  # nosec B603
         [sys.executable, "-m", "movie_planner.mail_import.pathe_translate"],
-        input=stdin_text,
+        input="not json",
         capture_output=True,
         text=True,
         cwd=REPO_ROOT,
         check=False,
     )
+
+    assert result.returncode == 1
+    assert "envelope JSON" in result.stderr
+
+
+def test_translate_skips_blank_lines_and_carries_on_after_a_bad_one() -> None:
+    good = json.dumps({"date": "2026-08-29T12:00:00+02:00", "body": PATHE_EMAIL_PLAIN})
+
+    result = _run(f"\n   \nnot json\n{good}\n")
+
+    assert result.returncode == 1
+    assert json.loads(result.stdout)["title"] == "The Dog Stars"
+    assert result.stderr.startswith("pathe-translate: invalid envelope JSON on stdin: ")
+    assert result.stderr.count("\n") == 1
+
+
+@pytest.mark.parametrize("envelope", [{"date": "2026-08-29T12:00:00+02:00"}, {"body": "x"}, []])
+def test_translate_reports_an_envelope_missing_a_field(envelope: object) -> None:
+    good = json.dumps({"date": "2026-08-29T12:00:00+02:00", "body": PATHE_EMAIL_PLAIN})
+
+    result = _run(f"{json.dumps(envelope)}\n{good}\n")
+
+    assert result.returncode == 1
+    assert result.stderr.startswith("pathe-translate: envelope missing expected field: ")
+    assert len(result.stdout.splitlines()) == 1
+
+
+def test_translate_reports_why_an_email_was_not_recognised() -> None:
+    envelope = {"date": "2026-08-29T12:00:00+02:00", "body": "Just a newsletter."}
+    good = json.dumps({**envelope, "body": PATHE_EMAIL_PLAIN})
+
+    result = _run(f"{json.dumps(envelope)}\n{good}\n")
+
+    assert result.returncode == 1
+    assert result.stderr.startswith("pathe-translate: ")
+    assert "None" not in result.stderr
+    assert len(result.stdout.splitlines()) == 1
 
 
 def test_translate_a_recognized_booking_prints_a_row_and_exits_zero() -> None:
@@ -96,3 +152,13 @@ def test_translate_streams_multiple_envelopes_ndjson_in_ndjson_out() -> None:
     assert len(stdout_lines) == 2  # the two recognized ones only
     assert all(json.loads(line)["title"] == "The Dog Stars" for line in stdout_lines)
     assert result.stderr.strip() != ""  # the unrecognized one's diagnostic
+
+
+def test_translate_takes_a_missing_year_from_the_emails_date() -> None:
+    received = extract_envelope(PATHE_EMAIL_MOBIEL)
+    envelope = json.dumps({"date": received.date.isoformat(), "body": received.body})
+
+    result = _run(envelope)
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["date"] == "2013-06-28"

@@ -16,13 +16,14 @@ import icalendar
 from caldav.davclient import DAVClient
 from caldav.lib.error import NotFoundError
 
+from movie_planner.errors import MoviePlannerError
 from movie_planner.store import Entry, Store
 from movie_planner.user_agent import USER_AGENT_HEADER
 
 logger = logging.getLogger(__name__)
 
 
-class CalendarSyncError(Exception):
+class CalendarSyncError(MoviePlannerError):
     """Raised when pushing to the calendar fails. The local entry is
     already persisted and unaffected by the failure - calling the same
     method again retries the same push.

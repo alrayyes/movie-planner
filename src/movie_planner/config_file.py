@@ -12,8 +12,10 @@ from pathlib import Path
 import tomlkit
 from tomlkit.exceptions import ParseError
 
+from movie_planner.errors import MoviePlannerError
 
-class ConfigFileError(Exception):
+
+class ConfigFileError(MoviePlannerError):
     """Raised when the config file exists but isn't valid TOML. The
     message is shown to the user as-is.
     """

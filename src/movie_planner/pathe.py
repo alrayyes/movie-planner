@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, time
 
+from movie_planner.errors import MoviePlannerError
 from movie_planner.mail_import.envelope import html_to_text
 
 # A raw piped `.eml` has real RFC 822 headers before the first blank line;
@@ -54,7 +55,7 @@ _HTML_LEGACY_AUDITORIUM_RE = re.compile(
 )
 
 
-class PatheEmailParseError(Exception):
+class PatheEmailParseError(MoviePlannerError):
     """Raised when the given content doesn't match the expected Pathé
     booking confirmation format. The message is shown to the user as-is.
     """

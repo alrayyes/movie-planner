@@ -6,6 +6,7 @@ from pathlib import Path
 
 import jsonschema
 import pytest
+import typer
 from typer.testing import CliRunner
 
 from movie_planner.mail_import.cli import app
@@ -801,3 +802,20 @@ def test_fetch_with_no_since_until_still_works(tmp_path: Path) -> None:
     result = runner.invoke(app, ["fetch", "--config", str(config_path), "--envelopes-only"])
 
     assert result.exit_code == 0, result.output
+
+
+def test_a_time_bound_keeps_its_own_timezone() -> None:
+    from movie_planner.mail_import.cli import _parse_time_bound
+
+    parsed = _parse_time_bound("2026-01-01T12:00:00+02:00", flag="--since")
+
+    assert parsed.isoformat() == "2026-01-01T12:00:00+02:00"
+
+
+def test_a_missing_required_value_exits_one() -> None:
+    from movie_planner.mail_import.cli import _required
+
+    with pytest.raises(typer.Exit) as exit_info:
+        _required(None, prompt="Host", flag="--imap-host", interactive=False)
+
+    assert exit_info.value.exit_code == 1

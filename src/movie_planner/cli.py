@@ -38,6 +38,7 @@ from movie_planner.display import (
     render_poster,
 )
 from movie_planner.duplicates import find_duplicate
+from movie_planner.errors import request_debug, run
 from movie_planner.export import entry_to_export_row
 from movie_planner.importers import (
     IMPORT_FORMATS,
@@ -57,7 +58,11 @@ from movie_planner.store import ActivityLogEntry, Entry, Medium, Store, StoreErr
 from movie_planner.tmdb import TmdbClient, TmdbMovieDetails
 from movie_planner.user_agent import USER_AGENT_HEADER
 
-app = typer.Typer(help="movie-planner: log watched movies and sync them to a calendar.")
+app = typer.Typer(
+    help="movie-planner: log watched movies and sync them to a calendar.",
+    # A --debug traceback gets pasted into bug reports; locals hold API keys.
+    pretty_exceptions_show_locals=False,
+)
 locations_app = typer.Typer(help="Manage the medium and venue lists.")
 media_app = typer.Typer(help="Manage the medium list.")
 venues_app = typer.Typer(help="Manage the venue list.")
@@ -152,6 +157,14 @@ def callback(
             "as $MOVIE_PLANNER_VERBOSE.",
         ),
     ] = False,
+    debug: Annotated[
+        bool,
+        typer.Option(
+            "--debug",
+            help="Show the full traceback when something fails unexpectedly, instead of one "
+            "sentence. Also settable as $MOVIE_PLANNER_DEBUG.",
+        ),
+    ] = False,
 ) -> None:
     """movie-planner: log watched movies and sync them to a calendar."""
     # Stores the raw overrides rather than loading the config here: loading
@@ -167,6 +180,8 @@ def callback(
         verbose=verbose,
     )
     _configure_logging(verbose)
+    if debug:
+        request_debug()
 
 
 def _configure_logging(verbose: bool) -> None:
@@ -2376,4 +2391,4 @@ def sync_pull(ctx: typer.Context) -> None:
 
 
 def main() -> None:
-    app()
+    run(app, hint="run movie-planner --debug <command>")

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 import httpx
 
+from movie_planner.errors import MoviePlannerError
 from movie_planner.http_status import raise_for_status
 from movie_planner.store import Entry, Store
 from movie_planner.user_agent import USER_AGENT_HEADER
@@ -18,7 +19,7 @@ from movie_planner.user_agent import USER_AGENT_HEADER
 logger = logging.getLogger(__name__)
 
 
-class OmdbRefusedError(Exception):
+class OmdbRefusedError(MoviePlannerError):
     """OMDb refused the request - a spent daily quota or a bad key - which is
     not the same as having no match for a title. Raised so nothing records the
     refusal as a miss, and so a bulk run can stop asking.
