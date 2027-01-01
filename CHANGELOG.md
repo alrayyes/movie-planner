@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.41.0](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.40.0...movie-planner-v1.41.0) (2027-01-01)
+
+
+### Features
+
+* **sync:** carry web app notes and ratings both ways ([#672](https://github.com/alrayyes/movie-planner/issues/672)) ([3a2fca6](https://github.com/alrayyes/movie-planner/commit/3a2fca614bb8c1fa95c29e967671471c8dd10587))
+
 ## [1.40.0](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.39.2...movie-planner-v1.40.0) (2027-01-01)
 
 
