@@ -341,8 +341,8 @@ values.
 Notes, synopsis, awards, release date, ratings and Letterboxd are only in
 `DESCRIPTION` as far as the CLI is concerned. The web app copies them to
 its own `X-*` properties (`X-NOTES`, `X-SYNOPSIS` and so on) and shows
-those first. The CLI leaves them alone and `sync pull` doesn't read them.
-It warns when its own value differs, because the web app won't show it,
+those first. A push leaves them alone; `sync pull` reads them (below).
+A push warns when its own value differs, because the web app won't show it,
 and when a push brings back one that was cleared there.
 
 Aside from that and `sync pull` (below), movie-planner never reads the
@@ -370,13 +370,16 @@ ever read back or compared: `SUMMARY`, `DTSTART`/`DTEND`, `LOCATION`
 (resolved to a venue name the same way `Store.get_or_create_venue`
 already does, alias resolution included), and the `X-DIRECTOR`/
 `X-ACTORS`/`X-GENRE`/`X-YEAR`/`X-POSTER-URL`/`X-ROW`/`X-SEAT`/
-`X-ROOM-TYPE` properties. `DESCRIPTION` is never parsed - ratings, Letterboxd, chain,
-and notes have no reliable per-field boundary in that free text, so
-they're left alone entirely: unset on a new candidate, unchanged on a
-changed one. A candidate new entry's medium (a required field with no
-calendar-side signal at all) is asked for at approval time, the same
-way `log` already asks for it - never guessed or defaulted from
-`LOCATION`'s mere presence.
+`X-ROOM-TYPE` properties. So are the web app's `X-NOTES`, `X-SYNOPSIS`,
+`X-AWARDS`, `X-RELEASED`, `X-RATING-*` and `X-LETTERBOXD-*`. One that's
+missing is offered as a clear only when the web app saved the event,
+since that's when it holds every value it kept. A value that's only the
+first line of a longer stored one isn't offered: that's all the web app
+copies. `DESCRIPTION` is never parsed, because that free text has no
+reliable boundary between fields. A candidate new entry's medium (a
+required field with no calendar-side signal at all) is asked for at
+approval time, the same way `log` already asks for it - never guessed
+or defaulted from `LOCATION`'s mere presence.
 
 A structured property missing entirely from an event (row/seat
 especially - see movie-planner-web#294) is shown as the field going to

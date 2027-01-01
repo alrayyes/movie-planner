@@ -2,6 +2,7 @@ import time as time_module
 from collections.abc import Callable, Iterator
 from datetime import date, time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -771,3 +772,91 @@ def test_parse_event_does_not_unescape_a_venue_a_second_time() -> None:
     )
 
     assert parse_event(ical).venue_name == r"a\,b"
+
+
+# --- the web app's own properties (#670) ---
+
+
+def _web_entry(store: Store, **values: Any) -> Entry:
+    medium = store.get_or_create_medium("cinema", is_physical_place=True)
+    entry = store.create_entry(title="Dune", date=date(2026, 1, 1), medium_id=medium.id)
+    return store.update_entry(entry.id, caldav_uid="uid-web", **values)
+
+
+def _web_event(extra: dict[str, str], *, description: str | None = None) -> str:
+    return build_vevent(
+        uid="uid-web",
+        title="Dune",
+        entry_date=date(2026, 1, 1),
+        start_time=None,
+        end_time=None,
+        venue=None,
+        description=description,
+        extra_properties=extra,
+    )
+
+
+def _diffs(store: Store, ical: str) -> dict[str, tuple[object, object]]:
+    candidates = detect_candidates(store, [ical])
+    return {
+        d.field: (d.stored, d.calendar)
+        for c in candidates
+        if isinstance(c, ChangedCandidate)
+        for d in c.diffs
+    }
+
+
+@pytest.mark.parametrize(
+    ("name", "field"),
+    [
+        ("X-NOTES", "notes"),
+        ("X-SYNOPSIS", "plot"),
+        ("X-AWARDS", "awards"),
+        ("X-RELEASED", "released"),
+        ("X-RATING-IMDB", "imdb_rating"),
+        ("X-RATING-ROTTEN-TOMATOES", "rotten_tomatoes_rating"),
+        ("X-RATING-METACRITIC", "metacritic_rating"),
+        ("X-LETTERBOXD-URL", "letterboxd_url"),
+        ("X-LETTERBOXD-RATING", "letterboxd_rating"),
+    ],
+)
+def test_a_value_the_web_app_changed_is_offered(store: Store, name: str, field: str) -> None:
+    _web_entry(store, **{field: "old"})
+
+    assert _diffs(store, _web_event({name: "new, value"})) == {field: ("old", "new, value")}
+
+
+def test_a_value_cleared_in_the_web_app_is_offered_as_a_clear(store: Store) -> None:
+    _web_entry(store, notes="loved it")
+
+    ical = _web_event({"X-LAST-MODIFIED-BY": "web"})
+
+    assert _diffs(store, ical) == {"notes": ("loved it", None)}
+
+
+@pytest.mark.parametrize(
+    ("extra", "description"),
+    [
+        ({}, None),
+        ({"X-LAST-MODIFIED-BY": "web"}, "Notes: loved it"),
+        ({"X-LAST-MODIFIED-BY": "cli"}, None),
+    ],
+)
+def test_a_missing_value_is_no_clear_unless_the_web_app_saved_the_event(
+    store: Store, extra: dict[str, str], description: str | None
+) -> None:
+    _web_entry(store, notes="loved it")
+
+    assert _diffs(store, _web_event(extra, description=description)) == {}
+
+
+def test_the_first_line_of_a_longer_value_is_not_offered(store: Store) -> None:
+    _web_entry(store, notes="loved it\nsat too close")
+
+    assert _diffs(store, _web_event({"X-NOTES": "loved it"})) == {}
+
+
+def test_a_letterboxd_rating_without_a_url_is_not_offered_as_a_clear(store: Store) -> None:
+    _web_entry(store, letterboxd_rating="4")
+
+    assert _diffs(store, _web_event({"X-LAST-MODIFIED-BY": "web"})) == {}
