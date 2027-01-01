@@ -5655,3 +5655,34 @@ def test_a_resent_confirmation_keeps_a_room_type_typed_by_hand(
     (entry,) = store.list_entries()
     assert entry.room_type == "Dolby Cinema"
     store.close()
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_sync_pull_stores_the_web_apps_notes(
+    config_path: Path, calendar: FakeCalendar, existing: bool
+) -> None:
+    if existing:
+        store = _store(config_path)
+        medium = store.get_or_create_medium("cinema", is_physical_place=True)
+        entry = store.create_entry(title="Dune", date=date(2026, 2, 1), medium_id=medium.id)
+        store.update_entry(entry.id, caldav_uid="web-notes", notes="fine")
+        store.close()
+    calendar.add_event(
+        build_vevent(
+            uid="web-notes",
+            title="Dune",
+            entry_date=date(2026, 2, 1),
+            start_time=None,
+            end_time=None,
+            venue=None,
+            extra_properties={"X-NOTES": "loved it", "X-LAST-MODIFIED-BY": "web"},
+        )
+    )
+
+    result = runner.invoke(app, ["--config", str(config_path), "sync", "pull"], input="y\ncinema\n")
+
+    assert result.exit_code == 0, result.output
+    store = _store(config_path)
+    (stored,) = store.list_entries()
+    assert stored.notes == "loved it"
+    store.close()

@@ -9,12 +9,12 @@ caller (`cli.py`'s `sync pull`) applies an approved candidate via
 `Store.create_entry`/`update_entry`/`delete_entry`.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, time
 
 import icalendar
 
-from movie_planner.calendar_sync import unescape_text
+from movie_planner.calendar_sync import unescape_text, unix_newlines, web_copy
 from movie_planner.store import Entry, Store
 from movie_planner.venue_locations import KNOWN_VENUE_LOCATIONS
 
@@ -24,9 +24,11 @@ class ParsedEvent:
     """A calendar VEVENT's structured fields, reverse-mapped from
     exactly the set `build_vevent`/`_extra_properties` write - see
     design.md's "Changed is scoped to what's actually parsed" decision.
-    Ratings/Letterboxd/chain/notes are never reconstructed from
-    DESCRIPTION - deliberately absent here, not just left unset, since
-    that text has no reliable per-field boundary to parse.
+    Ratings, Letterboxd, chain and notes are never reconstructed from
+    DESCRIPTION, since that text has no reliable per-field boundary to
+    parse. `web` holds what the web app's own properties say about them,
+    by entry field, when the web app saved the event last, with None for
+    one it doesn't have.
     """
 
     uid: str
@@ -43,10 +45,38 @@ class ParsedEvent:
     row: str | None
     seat: str | None
     room_type: str | None = None
+    web: dict[str, str | None] = field(default_factory=dict)
+
+
+_WEB_PROPERTIES = {
+    "notes": "X-NOTES",
+    "plot": "X-SYNOPSIS",
+    "awards": "X-AWARDS",
+    "released": "X-RELEASED",
+    "imdb_rating": "X-RATING-IMDB",
+    "rotten_tomatoes_rating": "X-RATING-ROTTEN-TOMATOES",
+    "metacritic_rating": "X-RATING-METACRITIC",
+    "letterboxd_url": "X-LETTERBOXD-URL",
+    "letterboxd_rating": "X-LETTERBOXD-RATING",
+}
+
+
+def _web_fields(vevent: icalendar.Event) -> dict[str, str | None]:
+    """The web app's own values, when it saved the event last.
+
+    It removes DESCRIPTION on a save and copies every value in it to its own
+    properties, so one that's missing was cleared there. After a push they
+    aren't the newest word: the web app hasn't seen what was pushed.
+    """
+    if _text(vevent, "X-LAST-MODIFIED-BY") != "web" or "DESCRIPTION" in vevent:
+        return {}
+    return {name: _text(vevent, prop) or None for name, prop in _WEB_PROPERTIES.items()}
 
 
 def _text(vevent: icalendar.Event, name: str) -> str | None:
     value = vevent.get(name)
+    if isinstance(value, list):
+        value = value[0]
     if value is None:
         return None
     # icalendar unescapes the properties it knows, but not `X-*` ones.
@@ -165,6 +195,7 @@ def parse_event(ical_text: str) -> ParsedEvent:
         row=_text(vevent, "X-ROW"),
         seat=_text(vevent, "X-SEAT"),
         room_type=_text(vevent, "X-ROOM-TYPE"),
+        web=_web_fields(vevent),
     )
 
 
@@ -204,8 +235,8 @@ def _venue_name_for_entry(store: Store, entry: Entry) -> str | None:
 
 def _diff_entry(entry: Entry, parsed: ParsedEvent, venue_name: str | None) -> list[FieldDiff]:
     # Exactly the structured fields spec.md's "Detect a local entry whose
-    # linked event changed" requirement lists - nothing DESCRIPTION-
-    # derived (ratings/Letterboxd/chain/notes) is ever compared.
+    # linked event changed" requirement lists, then what the web app keeps
+    # in its own properties. DESCRIPTION is never compared.
     comparisons: tuple[tuple[str, object, object], ...] = (
         ("title", entry.title, parsed.title),
         ("date", entry.date, parsed.date),
@@ -225,7 +256,22 @@ def _diff_entry(entry: Entry, parsed: ParsedEvent, venue_name: str | None) -> li
         FieldDiff(field=name, stored=stored, calendar=calendar_value)
         for name, stored, calendar_value in comparisons
         if stored != calendar_value
-    ]
+    ] + _diff_web_fields(entry, parsed)
+
+
+def _diff_web_fields(entry: Entry, parsed: ParsedEvent) -> list[FieldDiff]:
+    diffs = []
+    for name, value in parsed.web.items():
+        stored: str | None = getattr(entry, name)
+        if stored == value:
+            continue
+        if stored and value in (unix_newlines(stored), web_copy(stored)):
+            continue
+        # DESCRIPTION never carries this one, so the web app never had it.
+        if name == "letterboxd_rating" and value is None and not entry.letterboxd_url:
+            continue
+        diffs.append(FieldDiff(field=name, stored=stored, calendar=value))
+    return diffs
 
 
 def detect_candidates(store: Store, ical_texts: list[str]) -> list[Candidate]:
