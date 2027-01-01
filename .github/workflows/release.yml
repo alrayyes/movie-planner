@@ -78,6 +78,13 @@ jobs:
         name: Sync uv.lock's recorded version
         run: scripts/sync_uv_lock.sh main
 
+      # After the lockfile: this one needs the tag's tarball, which exists now.
+      - if: steps.release.outputs.release_created == 'true'
+        name: Sync PKGBUILD to the release
+        env:
+          TAG_NAME: ${{ steps.release.outputs.tag_name }}
+        run: scripts/sync_pkgbuild.sh "$TAG_NAME" main
+
   docker-publish:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
@@ -199,15 +206,7 @@ jobs:
       - name: Bump pkgver and the release-tarball checksum
         env:
           TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
-        run: |
-          pkgver="${TAG_NAME##*-v}"
-          url="https://github.com/${GITHUB_REPOSITORY}/archive/${TAG_NAME}.tar.gz"
-          sha256=$(curl -fsSL "$url" | sha256sum | cut -d' ' -f1)
-          sed -i \
-            -e "s/^pkgver=.*/pkgver=${pkgver}/" \
-            -e "s/^pkgrel=.*/pkgrel=1/" \
-            -e "/^sha256sums=(/{n;s/'[0-9a-f]\{64\}'/'${sha256}'/}" \
-            PKGBUILD
+        run: scripts/bump_pkgbuild.sh "$TAG_NAME"
 
       - name: Install AUR-only build dependencies
         run: su builder -c "bash '$GITHUB_WORKSPACE/scripts/install-aur-builddeps.sh'"

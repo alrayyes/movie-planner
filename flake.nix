@@ -94,9 +94,8 @@
             });
           };
         };
-        # Kept in sync with pyproject.toml's [project].version by hand —
-        # release-please owns that file, not this one.
-        version = "0.8.1";
+        # Read, not copied: release-please bumps pyproject.toml alone.
+        version = (builtins.fromTOML (builtins.readFile ./pyproject.toml)).project.version;
 
         # Not in nixpkgs at all (confirmed: no click-man attribute in
         # python3Packages) — a small enough package (its only
