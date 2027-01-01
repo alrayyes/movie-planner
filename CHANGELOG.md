@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.39.1](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.39.0...movie-planner-v1.39.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* show the entry when a poster lookup fails ([#659](https://github.com/alrayyes/movie-planner/issues/659)) ([c520c3a](https://github.com/alrayyes/movie-planner/commit/c520c3a455fc2d79c8a25993a123430fb1f811d1))
+
+
+### Documentation
+
+* redraw the help screenshot without paths ([#657](https://github.com/alrayyes/movie-planner/issues/657)) ([41f6063](https://github.com/alrayyes/movie-planner/commit/41f6063ca0f627b79994518281f2ce564638f3e7))
+
 ## [1.39.0](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.38.3...movie-planner-v1.39.0) (2027-01-01)
 
 
