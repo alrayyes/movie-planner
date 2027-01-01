@@ -471,6 +471,11 @@ jobs:
             --from "${{ github.event.pull_request.base.sha }}" \
             --to "${{ github.event.pull_request.head.sha }}" \
             --verbose
+      - name: Release type
+        run: |
+          python3 scripts/check_release_type.py range \
+            "${{ github.event.pull_request.base.sha }}" \
+            "${{ github.event.pull_request.head.sha }}"
 
   # Publishes the reports at apis.ryankes.eu/movie-planner/reports/. A repo has
   # one Pages deployment, so this is the only job that deploys. It needs every

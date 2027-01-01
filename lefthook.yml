@@ -72,6 +72,9 @@ commit-msg:
     - name: commitlint
       run: bunx commitlint --edit {1}
 
+    - name: release-type
+      run: python3 scripts/check_release_type.py hook {1}
+
 # pre-push never writes. A hook rewriting files under a push leaves the pushed
 # commit and the working tree disagreeing about what was reviewed.
 #
