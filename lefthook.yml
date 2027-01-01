@@ -11,7 +11,7 @@ pre-commit:
     # Reads the index, from the image docker/gitleaks/Dockerfile pins. No glob:
     # a secret can be in any file.
     - name: gitleaks
-      run: ./scripts/gitleaks.sh git --staged --redact --no-banner
+      run: ./scripts/fail-on-git-error.sh ./scripts/gitleaks.sh git --staged --redact --no-banner
 
     # ruff format decides the layout, ruff check then judges what it
     # produced — the same ordering reason as Biome before markdownlint

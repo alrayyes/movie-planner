@@ -14,7 +14,14 @@ dir=$(git rev-parse --show-toplevel)
 # because --diff-merges=remerge writes temporary objects.
 common=$(cd "$(git rev-parse --git-common-dir)" && pwd -P)
 # A hook may point git at a temporary index, and the scan has to read that one.
+# Its directory is mounted too, or git would find no index there and the scan
+# would read nothing and pass.
+index=
+if [ -n "${GIT_INDEX_FILE:-}" ]; then
+  index=$(cd "$(dirname "$GIT_INDEX_FILE")" && pwd -P)/$(basename "$GIT_INDEX_FILE")
+fi
 exec docker run --rm --network=none --cap-drop=ALL \
   --security-opt=no-new-privileges --user "$(id -u):$(id -g)" \
   --volume "$dir:$dir" --volume "$common:$common" --workdir "$dir" \
-  ${GIT_INDEX_FILE:+--env "GIT_INDEX_FILE=$GIT_INDEX_FILE"} "$image" "$@"
+  ${index:+--volume "$(dirname "$index"):$(dirname "$index")" --env "GIT_INDEX_FILE=$index"} \
+  "$image" "$@"

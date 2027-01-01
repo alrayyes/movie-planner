@@ -90,3 +90,25 @@ if ! (cd "$repo" && "$wrapper" git --staged --redact --no-banner) >/dev/null 2>&
 	exit 1
 fi
 echo "ok: the pinned scanner fails on a staged secret"
+
+# The pre-commit hook has to fail when git fails under gitleaks, which exits 0
+# then. An alternate object store that isn't there is one way to get that.
+if ! grep -q 'run: ./scripts/fail-on-git-error.sh ./scripts/gitleaks.sh git --staged' "$(dirname "$0")/../lefthook.yml"; then
+	echo "lefthook.yml: the staged scan doesn't run through fail-on-git-error.sh" >&2
+	exit 1
+fi
+echo "ok: the pre-commit scan is guarded against a git failure"
+
+# A tool that commits through its own index may keep it outside the repository.
+outside=$(mktemp -d)
+trap 'rm -rf "$repo" "$outside"' EXIT
+export GIT_INDEX_FILE="$outside/index"
+git -C "$repo" read-tree HEAD
+echo "token = \"$token\"" >"$repo/leak"
+git -C "$repo" add leak
+if (cd "$repo" && "$wrapper" git --staged --redact --no-banner) >/dev/null 2>&1; then
+	echo "gitleaks.sh: a secret staged in an index outside the repository passed" >&2
+	exit 1
+fi
+unset GIT_INDEX_FILE
+echo "ok: the scan reads an index outside the repository"
