@@ -3,7 +3,7 @@
 # glibc, so alpine's musl would force a from-source compile instead of
 # using the prebuilt wheel.
 FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
-FROM python:3.14-slim-bookworm@sha256:416f0db2a2b561945630cef9877a7ea0581b27449eb9fd9df42f03e1b74b5b63 AS builder
+FROM python:3.14-slim-bookworm@sha256:4d84f2ac464feeb211ba2fdc3e8766446938404b01ab71b16171404119d20b85 AS builder
 
 COPY --from=uv /uv /usr/local/bin/uv
 
@@ -41,7 +41,7 @@ RUN PATH="/opt/venv/bin:$PATH" scripts/check-binary.sh /dist/movie-planner
 # movie-planner stage below stays last so the existing default build
 # (and the release job that publishes it) is unaffected by this stage
 # existing at all.
-FROM python:3.14-slim-bookworm@sha256:416f0db2a2b561945630cef9877a7ea0581b27449eb9fd9df42f03e1b74b5b63 AS pathe-mail-import
+FROM python:3.14-slim-bookworm@sha256:4d84f2ac464feeb211ba2fdc3e8766446938404b01ab71b16171404119d20b85 AS pathe-mail-import
 
 RUN useradd --create-home --uid 1000 pathemailimport
 COPY --from=builder --chown=pathemailimport:pathemailimport /opt/venv /opt/venv
@@ -51,7 +51,7 @@ USER 1000:1000
 WORKDIR /home/pathemailimport
 ENTRYPOINT ["pathe-mail-import"]
 
-FROM python:3.14-slim-bookworm@sha256:416f0db2a2b561945630cef9877a7ea0581b27449eb9fd9df42f03e1b74b5b63
+FROM python:3.14-slim-bookworm@sha256:4d84f2ac464feeb211ba2fdc3e8766446938404b01ab71b16171404119d20b85
 
 RUN useradd --create-home --uid 1000 movieplanner
 COPY --from=builder --chown=movieplanner:movieplanner /opt/venv /opt/venv
