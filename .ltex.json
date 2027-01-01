@@ -53,6 +53,7 @@
       "npm",
       "org-mode",
       "hadolint",
+      "gitleaks",
       "pipx",
       "pre-commit",
       "proselint",

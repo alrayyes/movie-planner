@@ -31,8 +31,10 @@
   changed. CI, and `bun run lint:mechanics` by hand, check every document.
 
 - **[Docker](https://docs.docker.com/engine/install/)**, running locally,
-  for the hooks that lint and build `Dockerfile`: hadolint at commit, the
-  plain `docker build` at push.
+  for the hooks that scan for secrets, lint and build. gitleaks scans the
+  staged changes at commit and the whole history at push, through
+  `scripts/gitleaks.sh` from the image `docker/gitleaks/Dockerfile` pins.
+  hadolint runs at commit, the plain `docker build` at push.
 
 Two commands install the linters and the git hooks:
 

@@ -14,11 +14,6 @@ concurrency:
   group: gitleaks-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # Pinned like everything else. No Go toolchain here to `go install` it
-  # with, so this is a release binary instead.
-  GITLEAKS_VERSION: 8.30.1
-
 jobs:
   secrets:
     runs-on: ubuntu-24.04
@@ -29,12 +24,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Install gitleaks
-        run: |
-          mkdir -p "$RUNNER_TEMP/gitleaks"
-          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
-            | tar -xz -C "$RUNNER_TEMP/gitleaks" gitleaks
-          echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH"
       # Scoped to branches and tags rather than every ref, matching
       # example.invalid/main's ci.yml: GitHub keeps a permanent refs/pull/<n>/head
       # per pull request, which a rewritten history would still leave
@@ -44,4 +33,4 @@ jobs:
       # leaves out. It writes temporary git objects, so the checkout has to stay
       # writable. An octopus merge gets no remerge diff, so it isn't read. gitleaks
       # exits 0 when git fails under it, so fail-on-git-error.sh fails the step.
-      - run: ./scripts/fail-on-git-error.sh gitleaks git --redact --no-banner --log-opts="HEAD --branches --tags --diff-merges=remerge" .
+      - run: ./scripts/fail-on-git-error.sh ./scripts/gitleaks.sh git --redact --no-banner --log-opts="HEAD --branches --tags --diff-merges=remerge" .
