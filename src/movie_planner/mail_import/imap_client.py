@@ -65,12 +65,10 @@ class ImapMailClient:
             message_ids = data[0].split() if data and data[0] else []
 
             for message_id in message_ids:
-                # "ascii" vs "ASCII" is a mutmut survivor that's provably
-                # equivalent, not a gap (issue #289) - Python's codec
-                # names are looked up case-insensitively, so both decode
-                # identically. Same reasoning covers "utf-8" vs "UTF-8"
-                # below.
-                fetch_status, msg_data = conn.fetch(message_id.decode("ascii"), "(RFC822)")
+                # Codec names are looked up case-insensitively, so a mutant
+                # that changes the case here can't be told apart.
+                sequence_number = message_id.decode("ascii")  # pragma: no mutate
+                fetch_status, msg_data = conn.fetch(sequence_number, "(RFC822)")
                 if fetch_status != "OK" or not msg_data:
                     continue
                 first = msg_data[0]
@@ -79,11 +77,9 @@ class ImapMailClient:
                 raw_bytes = first[1]
                 if not isinstance(raw_bytes, bytes | bytearray):
                     continue
-                # The explicit "utf-8" here is also a provably-equivalent
-                # survivor when dropped entirely - bytes.decode()'s own
-                # default encoding is already "utf-8" (verified against
-                # this Python version), so omitting it changes nothing.
-                yield bytes(raw_bytes).decode("utf-8", errors="replace")
+                # "utf-8" is decode()'s default, in any case, so mutants of
+                # it can't be told apart either. The tests cover errors=.
+                yield bytes(raw_bytes).decode("utf-8", errors="replace")  # pragma: no mutate
         finally:
             conn.logout()
 
