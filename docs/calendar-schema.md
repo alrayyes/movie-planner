@@ -8,7 +8,7 @@ movie-planner-web or any other CalDAV reader.
 Sync is push-only by default: `log`/`import`/`update`/`sync refresh`/
 `sync retry` never read the calendar back, so most of this document
 describes what movie-planner writes, not a two-way protocol. The one
-exception is `sync pull` (issue #235) - a manually run, approval-gated
+exception is `sync pull` - a manually run, approval-gated
 reconciliation step, not automatic - see "A note for anything else
 editing the calendar" below for exactly what it reads back and how.
 Everything here is built by
@@ -46,20 +46,18 @@ either.
     per RFC 5545 `TEXT` escaping, same as any other `TEXT` value with a
     literal comma.
   - `{venue name}, {street address}, {postal code} {city}, {country}`
-    — a venue with a verified street address _and_ postal code (issue
-    #283), extending the shape above to a full address a calendar
-    client can geocode to the actual building, not just the city. Only
-    when both are known: a street address with no postal code (or vice
-    versa) falls back to the shorter `{venue name}, {city}, {country}`
-    shape instead of a partial address - a worse geocoding hint than
-    the plain city/country string it would otherwise be.
-- **GEO** — present only for a venue with known coordinates (issue
-  #170): `{latitude};{longitude}`, `icalendar`'s `vGeo` FLOAT pair. A
-  venue with no coordinates on record gets no `GEO` property at all -
-  never a guessed value, same "never a guess" rule the chain/city/
-  country table above already follows. Additive to `LOCATION`, not a
-  replacement - a client without `GEO` support still gets the address
-  string.
+    — a venue with a verified street address _and_ postal code, extending the
+    shape above to a full address a calendar client can geocode to the actual
+    building, not just the city. Only when both are known: a street address with
+    no postal code (or vice versa) falls back to the shorter `{venue name},
+    {city}, {country}` shape instead of a partial address - a worse geocoding
+    hint than the plain city/country string it would otherwise be.
+- **GEO** — present only for a venue with known coordinates:
+  `{latitude};{longitude}`, `icalendar`'s `vGeo` FLOAT pair. A venue with no
+  coordinates on record gets no `GEO` property at all - never a guessed value,
+  same "never a guess" rule the chain/city/ country table above already follows.
+  Additive to `LOCATION`, not a replacement - a client without `GEO` support
+  still gets the address string.
 - `DTSTART`/`DTEND`, depending on how much time data the entry has:
   - date only → `DTSTART` is a `DATE` value (an all-day event), no
     `DTEND`.
@@ -78,7 +76,7 @@ either.
     comma-separated list for a co-directed film).
   - **`X-ACTORS`** — a comma-separated string, verbatim, not split into
     a list. OMDb's own `Actors` by default, but overridden with TMDb's
-    full cast (issue #311) whenever TMDb resolves a match for the
+    full cast whenever TMDb resolves a match for the
     entry - OMDb's own field only ever returns a handful of top-billed
     names, with no full-cast endpoint at any tier, so TMDb's fuller
     list wins when it's available. A TMDb match with no cast data
@@ -89,12 +87,12 @@ either.
     instead.
   - **`X-CITY`**/**`X-COUNTRY`** — a venue matching the hardcoded
     chain/location table below, same source as the `city`/`country`
-    already baked into `LOCATION` (issue #217) - a structured field a
+    already baked into `LOCATION` - a structured field a
     reader can consume without parsing `LOCATION` apart. Additive, not
     a replacement, same "omit, never guess" rule `GEO` already
     follows: a venue not in the table gets neither property.
   - **`X-STREET-ADDRESS`**/**`X-POSTAL-CODE`** — a venue with a
-    verified street address/postal code (issue #283), same source as
+    verified street address/postal code, same source as
     the fuller `LOCATION` shape above. Split into two properties, not
     one combined `X-ADDRESS`: international address ordering varies
     too much for one string to serialize cleanly (postal-code-before-
@@ -107,7 +105,7 @@ either.
     `X-STREET-ADDRESS` alone, and vice versa.
   - **`X-ROW`**/**`X-SEAT`** — an entry's seat assignment, as text (for
     example `5`/`17`) - only ever set from a Pathé booking confirmation
-    parse (issue #218), never from a manually logged entry. Same
+    parse, never from a manually logged entry. Same
     "omit, never guess" rule: an entry with no known row/seat gets
     neither property, same as `screening_details` below being the only
     other place this text shows up (in `DESCRIPTION`, free-form,
@@ -120,27 +118,26 @@ either.
   - **`X-RATED`**, **`X-RUNTIME`**, **`X-MOVIE-LANGUAGE`**,
     **`X-MOVIE-COUNTRY`**, **`X-METASCORE`**, **`X-IMDB-VOTES`**,
     **`X-DVD`**, **`X-BOX-OFFICE`**, **`X-PRODUCTION`**, **`X-WEBSITE`**
-    — the rest of OMDb's own response fields (issue #237), verbatim,
+    — the rest of OMDb's own response fields, verbatim,
     no normalization. `X-MOVIE-LANGUAGE`/`X-MOVIE-COUNTRY`, not
     `X-LANGUAGE`/`X-COUNTRY` - these are the _movie's_ own
     country/language of origin, a different thing from the _venue's_
     `X-CITY`/`X-COUNTRY` above, and reusing that name would collide.
     `Plot`, `Awards`, and `Released` are longer-form text and go into
     `DESCRIPTION` instead - see below. `X-WEBSITE` is overridden with
-    TMDb's own `homepage` (issue #311) whenever TMDb has one - OMDb's
+    TMDb's own `homepage` whenever TMDb has one - OMDb's
     own `Website` field is routinely `N/A`, same override rule as
     `X-ACTORS` above.
-  - **`X-TRAILER-URL`** — a YouTube link to the movie's official trailer
-    (issue #236), from TMDb rather than OMDb - looked up by the `imdbID`
-    an OMDb match already returned, so it only ever runs right after a
-    successful OMDb fetch, never on its own. Same "omit, never guess"
-    rule as everything else here: no `tmdb.api_key` configured (it's
-    optional, unlike `omdb.api_key`), no TMDb match, or no official
-    YouTube trailer among TMDb's videos, and the entry simply has no
-    `X-TRAILER-URL` at all.
+  - **`X-TRAILER-URL`** — a YouTube link to the movie's official trailer, from
+    TMDb rather than OMDb - looked up by the `imdbID` an OMDb match already
+    returned, so it only ever runs right after a successful OMDb fetch, never on
+    its own. Same "omit, never guess" rule as everything else here: no
+    `tmdb.api_key` configured (it's optional, unlike `omdb.api_key`), no TMDb
+    match, or no official YouTube trailer among TMDb's videos, and the entry
+    simply has no `X-TRAILER-URL` at all.
   - **`X-COLLECTION`**, **`X-CERTIFICATION`**, **`X-KEYWORDS`**,
     **`X-BUDGET`**, **`X-POPULARITY`** — the rest of TMDb's own response
-    fields with no OMDb equivalent (issue #311), fetched in the same
+    fields with no OMDb equivalent, fetched in the same
     call as `X-TRAILER-URL` above, same "piggybacks on a successful OMDb
     match, never on its own" rule. `X-CERTIFICATION` is TMDb's own
     content rating, always the US (MPAA) certification when TMDb has
@@ -159,14 +156,13 @@ either.
   - **`X-LAST-MODIFIED-BY`** — `cli` on every push. movie-planner-web
     writes `web`, and logs an outside change only when the value is
     something else.
-  - **`X-IMPORTER`**/**`X-IMPORTER-VERSION`** — debugging provenance
-    (issue #257): which movie-planner command performed this push
-    (`log`, `import:csv`, `import:json`, `from-pathe-email`,
-    `sync-retry`, `sync-refresh`, `update`) and which version of the
-    tool did it, read from the installed package at push time. Same
-    "omit, never guess" rule as everything else here - a caller that
-    doesn't pass an importer label (a test using `CalendarSync`
-    directly, for example) gets neither property.
+  - **`X-IMPORTER`**/**`X-IMPORTER-VERSION`** — debugging provenance: which
+    movie-planner command performed this push (`log`, `import:csv`,
+    `import:json`, `from-pathe-email`, `sync-retry`, `sync-refresh`, `update`)
+    and which version of the tool did it, read from the installed package at
+    push time. Same "omit, never guess" rule as everything else here - a caller
+    that doesn't pass an importer label (a test using `CalendarSync` directly,
+    for example) gets neither property.
 
 A real example — an entry at a known venue, with a genre tag,
 coordinates, and a verified street address on record, exactly as
@@ -258,7 +254,7 @@ set by hand, which is never overwritten — see
 `fetch_and_store_ratings`.
 
 `poster_url`, `director`, `actors`, `genre`, `release_year`, and the
-rest of OMDb's response (issue #237: `rated`, `released`, `runtime`,
+rest of OMDb's response (`rated`, `released`, `runtime`,
 `writer`, `plot`, `language`, `country`, `awards`, `metascore`,
 `imdb_votes`, `dvd`, `box_office`, `production`, `website`) all come
 straight from OMDb's own response fields on every successful match -
@@ -269,7 +265,7 @@ four-digit release year (OMDb sometimes returns a range like
 `2019-2023` for a series; the first year in it is what's stored) -
 `released`, unlike it, keeps OMDb's own full date string unparsed.
 
-The fields added in #237 deliberately don't factor into whether an
+Those extra fields deliberately don't factor into whether an
 entry "needs" an OMDb fetch (`needs_omdb_fetch` in
 [`src/movie_planner/omdb.py`](../src/movie_planner/omdb.py)): several
 of them (`dvd`/`box_office`/`production`/`website` especially) are
@@ -279,14 +275,14 @@ has no data for. A fetch already happening for another reason still
 captures these too, at no extra request cost; `sync refresh --force` is
 the explicit way to backfill them onto an already-complete older entry.
 
-`trailer_url` (issue #236) follows the same "don't factor into whether
+`trailer_url` follows the same "don't factor into whether
 a fetch is needed" rule, for the same reason - `needs_omdb_fetch`
 doesn't check it either, since a title with genuinely no official
 YouTube trailer would otherwise be re-fetched forever too. It only ever
 gets set as a side effect of an OMDb fetch that was already going to
 happen (or already has a `caldav_uid` update pending), never fetched on
 its own - so an entry logged before `tmdb.api_key` was configured, or
-before #236 shipped, needs `sync refresh --force` to backfill it, same
+before trailers were added, needs `sync refresh --force` to backfill it, same
 as the rest of OMDb's response.
 
 ## Venue chain/location
@@ -302,7 +298,7 @@ consumer reading the calendar only ever sees the result on
 data available" apart from "not in the table at all"; both just omit
 the fields.
 
-**Venue identity (issue #196):** a venue name that bakes a screen/
+**Venue identity:** a venue name that bakes a screen/
 format into it ("De Munt 4DX", "De Munt Dolby Atmos") already resolves
 to the _same_ chain/city/country/coordinates as its plain-name
 counterpart ("De Munt") via `KNOWN_VENUE_LOCATIONS`'s `canonical_name`
@@ -316,9 +312,9 @@ counterpart ("De Munt") via `KNOWN_VENUE_LOCATIONS`'s `canonical_name`
   the affected date range afterward, since the migration only touches
   the local store and never rewrites an already-pushed calendar event's
   `LOCATION` on its own. The same command also catches and fixes a
-  known venue's own `LOCATION` string baked whole into the venue name
-  (movie-planner-web#400) - the shape a now-fixed `sync pull` bug could
-  produce; see the `sync pull` section below for the mechanism.
+  known venue's own `LOCATION` string baked whole into the venue name - the
+  shape a now-fixed `sync pull` bug could produce; see the `sync pull` section
+  below for the mechanism.
 
 Screening details aren't stored anywhere on the entry itself — only
 `from-pathe-email` ever supplies them for a push. `sync refresh`,
@@ -379,18 +375,18 @@ way `log` already asks for it - never guessed or defaulted from
 `LOCATION`'s mere presence.
 
 A structured property missing entirely from an event (row/seat
-especially - see movie-planner-web#294) is shown as the field going to
+especially) is shown as the field going to
 "unknown," not phrased as a confirmed deletion, since a missing
 property doesn't by itself mean someone removed it on purpose.
 
 `LOCATION` resolution strips a trailing address suffix only when it
 exactly matches the event's own `X-CITY`/`X-COUNTRY` (and, when
-present, `X-STREET-ADDRESS`/`X-POSTAL-CODE`) - issue #283's fuller
+present, `X-STREET-ADDRESS`/`X-POSTAL-CODE`) - the fuller
 shape is tried first, since it's the more specific match, falling back
-to the plain "name, city, country" shape. A bug here (movie-planner-
-web#400) tried only the plain shape, so it never matched the fuller
+to the plain "name, city, country" shape. A bug here, since fixed in
+movie-planner-web, tried only the plain shape, so it never matched the fuller
 one - the postal code sits between the comma and the city - and
 `sync pull` ended up treating the venue's _entire_ `LOCATION` string as
 its name. `locations venues merge-aliases` (Venue identity, earlier in
 this file) catches and fixes any venue row this already created, the
-same way it already fixed a pre-#196 aliased name.
+same way it already fixed an older aliased name.

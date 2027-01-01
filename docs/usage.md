@@ -258,7 +258,7 @@ which keeps its own equivalent log of the actions it makes.
 `bug-report` prints a diagnostic summary safe to share with an AI
 session, in a GitHub issue, or with anyone helping debug — tool/Python
 version, config shape, and store counts. It never includes CalDAV
-credentials, API keys, entry titles/notes, or venue names (issue #256).
+credentials, API keys, entry titles/notes, or venue names.
 Pass `--output <path>` to write it to a file instead of stdout.
 
 ## Bulk historical imports

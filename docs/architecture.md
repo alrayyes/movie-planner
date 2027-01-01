@@ -45,7 +45,7 @@ flowchart LR
   piped or given email (`from-pathe-email`), or interactive prompts
   (`log`) - and
   pushes to the calendar. `log`/`import`/`update`/`sync refresh`/
-  `sync retry` never read the calendar back; `sync pull` (issue #235)
+  `sync retry` never read the calendar back; `sync pull`
   is the one, manually run exception - it reconciles calendar-side
   changes back into the store, one approval-gated candidate at a
   time, never automatically. It has no idea `pathe-mail-import` or
@@ -71,9 +71,8 @@ flowchart LR
 - **TMDb** (optional, unlike OMDb) enriches the same entry further once
   OMDb has matched it - full cast (overriding OMDb's own, which only
   ever returns a handful of top-billed names), trailer, collection,
-  content certification, homepage, keywords, budget, and popularity
-  (issue #311). Piggybacks on the `imdbID` an OMDb match already
-  returned; never looked up on its own.
+  content certification, homepage, keywords, budget, and popularity. Piggybacks
+  on the `imdbID` an OMDb match already returned; never looked up on its own.
 - **The CalDAV calendar** (Baikal or otherwise) is a synced mirror,
   written to by every `movie-planner` command except `sync pull`,
   which is the only one that also reads it back (approval-gated, see
@@ -97,7 +96,7 @@ fields](calendar-schema.md)) - not each other's internals.
 
 For anyone (human or agent) picking this project up mid-thread:
 
-- **Venue identity** (issue #196): fixed in code - `add_venue`/
+- **Venue identity**: fixed in code - `add_venue`/
   `get_or_create_venue` now resolve a known screen/format-suffixed
   alias ("De Munt 4DX") to its canonical venue ("De Munt") before
   ever creating a row, via `KNOWN_VENUE_LOCATIONS`'s new
@@ -111,12 +110,11 @@ For anyone (human or agent) picking this project up mid-thread:
   synced"** the cheap way: `sync retry` only ever looks at entries with
   no `caldav_uid` at all, so it can't recover one whose `caldav_uid`
   points at an event a wiped/rebuilt calendar no longer has - only the
-  heavier `sync refresh` (via `push_update`'s own not-found recovery,
-  issue #166) does. Current read: this is `retry`'s documented
-  contract working as intended, not a bug - reopen the question if
-  that stops feeling right in practice.
+  heavier `sync refresh` (via `push_update`'s own not-found recovery) does.
+  Current read: this is `retry`'s documented contract working as intended, not a
+  bug - reopen the question if that stops feeling right in practice.
 - **`push_new` records `caldav_uid` locally before creating the
-  calendar event, not after** (issue #246) - a killed process or
+  calendar event, not after** - a killed process or
   dropped connection between the two used to leave the local entry
   with no `caldav_uid` at all while a real, orphaned event sat on the
   calendar with no local row pointing at it; the next retry couldn't
@@ -130,7 +128,7 @@ For anyone (human or agent) picking this project up mid-thread:
   caught one, not just a crash, so `sync retry` only still helps an
   entry that's never even attempted a push at all - `sync refresh` is
   the correct retry for anything that has.
-- **"`list` also shows cached shows"** (issue #168) - reported live;
+- **"`list` also shows cached shows"** - reported live;
   Ryan later clarified "shows" probably means cached showings, that
   is, viewings/entries, not TV series - but two things are still
   unclear: what "cached" refers to (stale OMDb data, an orphaned local
@@ -139,7 +137,7 @@ For anyone (human or agent) picking this project up mid-thread:
 - **One real historical Pathé template (2012, `pathe.nl`) has no movie
   title anywhere** - not in the Subject, not in either MIME part, only
   an Unlimited-pass number and a poster image's numeric `movieid`
-  parameter (issue #200). Confirmed against the original unredacted
+  parameter. Confirmed against the original unredacted
   email, not just the redacted fixture. Deliberately left unparsed
   rather than forcing a parser with no title to extract - a booking
   from this era can't be logged via `pathe-mail-import` at all.

@@ -189,7 +189,7 @@ def _configure_logging(verbose: bool) -> None:
     OMDb/TMDb requests, the exact calendar payload, duplicate-detection
     decisions. Nothing prints unless --verbose asks for it, and even then
     it goes to stderr, never stdout, so normal command output is
-    unaffected either way (issue #258).
+    unaffected either way.
     """
     logger = logging.getLogger("movie_planner")
     if verbose:
@@ -243,8 +243,7 @@ def _required_value(value: str | None, *, prompt: str, flag: str, interactive: b
 
 def _confirm_via_tty(message: str) -> bool:
     """Reads a yes/no confirmation from the controlling terminal directly,
-    for when stdin is occupied by piped content (a piped email). See
-    design.md's "Confirmation reads from /dev/tty" decision.
+    for when stdin is occupied by piped content (a piped email).
     """
     try:
         with open("/dev/tty") as tty_in, open("/dev/tty", "w") as tty_out:
@@ -323,7 +322,7 @@ def init(
         typer.Option(
             "--force",
             help="Overwrite the whole file, including any [mail_import] section "
-            "pathe-mail-import already wrote there (issue #157). Without --force, adding "
+            "pathe-mail-import already wrote there. Without --force, adding "
             "movie-planner's own [movie_planner] section to a file that already has one is "
             "refused rather than silently replacing it - --force is the explicit 'yes, "
             "start over' for that.",
@@ -333,11 +332,11 @@ def init(
     """Write a starter config.toml, ready to edit. Prompts for the
     CalDAV URL, CalDAV username, and OMDb API key - unless already
     given as a flag or environment variable - or fails clearly instead
-    of hanging when not running in a terminal (issue #144). The CalDAV
+    of hanging when not running in a terminal. The CalDAV
     password stays out of it, same as everywhere else: edit it in by
     hand afterwards, as `password` or `password_command`.
 
-    Sharing the file with pathe-mail-import (issue #157): if it
+    Sharing the file with pathe-mail-import: if it
     already exists but has no [movie_planner] section yet - e.g.
     pathe-mail-import already wrote its own [mail_import] section
     there - this adds movie-planner's section alongside it, no
@@ -418,7 +417,7 @@ def bug_report(
     ] = None,
 ) -> None:
     """Generates a diagnostic report safe to share - with an AI session, in
-    a GitHub issue, with anyone helping debug (issue #256). Never
+    a GitHub issue, with anyone helping debug. Never
     includes CalDAV credentials, API keys, entry titles/notes, or venue
     names - only tool/Python version, config shape, and store counts.
     """
@@ -1244,8 +1243,8 @@ def show(
     ] = False,
 ) -> None:
     """Show one logged entry's full metadata, with the poster rendered
-    inline where the terminal supports it (iTerm2/WezTerm or Kitty/Ghostty
-    - see display.py for why Sixel and JPEG-on-Kitty aren't covered).
+    inline where the terminal supports it (iTerm2/WezTerm or Kitty/Ghostty).
+    Sixel, and a JPEG poster on Kitty, aren't supported.
     """
     cfg = _cfg(ctx)
     store = _open_store(cfg)
@@ -1708,7 +1707,7 @@ def venues_merge_aliases(
             "--apply",
             help="Actually perform the merge - reassign every affected entry's venue and "
             "delete the now-orphaned alias venue rows. Without this, nothing changes; only "
-            "a summary of what would happen is printed (issue #196).",
+            "a summary of what would happen is printed.",
         ),
     ] = False,
 ) -> None:
@@ -1717,8 +1716,7 @@ def venues_merge_aliases(
     "De Munt 4DX" alongside "De Munt") - fixes rows created before
     `log`/`import`/`add` started resolving these automatically - and a
     known venue's own LOCATION string baked whole into the venue name
-    (movie-planner-web#400), which `sync pull` could produce before a
-    calendar_pull.py bug was fixed alongside this. Doesn't touch the
+    which an older `sync pull` could produce. Doesn't touch the
     calendar - a merged venue's already-pushed events still show the
     old LOCATION string until `sync refresh --force` re-pushes them.
     """
@@ -1911,7 +1909,7 @@ def _format_activity(activity: ActivityLogEntry) -> str:
 def activity(ctx: typer.Context) -> None:
     """Show the CLI's own local activity log - every create/update/delete
     it's made, most recent first, with which fields changed and their
-    before/after values for an update (issue #276). Local to this app
+    before/after values for an update. Local to this app
     only, mirroring movie-planner-web's own log rather than sharing one
     with it - a separate, bigger cross-repo design question that's been
     deliberately punted on.
@@ -2088,9 +2086,9 @@ def sync_retry(ctx: typer.Context) -> None:
     """Retry pushing any entry that's never even attempted a sync (its
     caldav_uid is still unset) - cheap and safe to run any time, since
     it never calls OMDb and only touches those entries. This is
-    narrower than "any entry with a failed sync": since issue #246, a
-    push that failed - for any reason, not just a crash - still
-    records the UID it attempted, so it's no longer picked up here.
+    narrower than "any entry with a failed sync": a push that failed -
+    for any reason, not just a crash - still records the UID it
+    attempted, so it's no longer picked up here.
     Run 'sync refresh' instead to retry it - it pushes every entry
     regardless of caldav_uid, and recovers a stale or
     never-actually-created UID the same way it already recovers one
@@ -2366,7 +2364,7 @@ def _handle_candidate(store: Store, candidate: Candidate) -> bool:
 def sync_pull(ctx: typer.Context) -> None:
     """Reads every event on the configured calendar back and reconciles
     it against the local store - the read side of an otherwise
-    push-only sync (issue #168/#235). Presents each new/changed/removed
+    push-only sync. Presents each new/changed/removed
     candidate one at a time for approval; nothing is written to the
     store without it, and a declined candidate is simply offered again
     next time, not recorded anywhere. `list`/`show` are entirely
