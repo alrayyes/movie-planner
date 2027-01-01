@@ -24,10 +24,16 @@ jobs:
     # The author, never the actor (whoever caused the last event), and only a
     # branch of this repository, never a fork's. A push by anyone else doesn't
     # arm it, but doesn't disarm it either.
+    # The packaging images wait for a person: only aur and package-linux run
+    # them, and neither is a required check, so --auto wouldn't wait for either.
     if: >-
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      (github.event.action != 'synchronize' || github.event.sender.login == 'dependabot[bot]')
+      (github.event.action != 'synchronize' || github.event.sender.login == 'dependabot[bot]') &&
+      !startsWith(github.event.pull_request.head.ref, 'dependabot/docker/docker/archlinux/') &&
+      !startsWith(github.event.pull_request.head.ref, 'dependabot/docker/docker/debian/') &&
+      !startsWith(github.event.pull_request.head.ref, 'dependabot/docker/docker/fedora/') &&
+      !startsWith(github.event.pull_request.head.ref, 'dependabot/docker/docker/nfpm/')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
