@@ -10,7 +10,7 @@ repository="${GITHUB_REPOSITORY:-alrayyes/movie-planner}"
 
 tarball="$(mktemp)"
 trap 'rm -f "$tarball"' EXIT
-curl -fsSL -o "$tarball" "https://github.com/$repository/archive/$tag.tar.gz"
+curl -fsSL --retry 3 --max-time 60 -o "$tarball" "https://github.com/$repository/archive/$tag.tar.gz"
 sha256="$(sha256sum "$tarball" | cut -d' ' -f1)"
 
 sed -i \

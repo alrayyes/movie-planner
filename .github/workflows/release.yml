@@ -76,11 +76,17 @@ jobs:
           version: "0.14.0"
       - if: steps.release.outputs.release_created == 'true'
         name: Sync uv.lock's recorded version
+        # A hang or a git failure must not skip the publish jobs.
+        continue-on-error: true
+        timeout-minutes: 3
         run: scripts/sync_uv_lock.sh main
 
       # After the lockfile: this one needs the tag's tarball, which exists now.
       - if: steps.release.outputs.release_created == 'true'
         name: Sync PKGBUILD to the release
+        # A hang or a git failure must not skip the publish jobs.
+        continue-on-error: true
+        timeout-minutes: 3
         env:
           TAG_NAME: ${{ steps.release.outputs.tag_name }}
         run: scripts/sync_pkgbuild.sh "$TAG_NAME" main
