@@ -2064,6 +2064,10 @@ def from_pathe_email(
                 seat=booking.seat,
             )
             entry = store.update_entry(entry.id, booking_ref=booking.booking_ref)
+        # Only when the email names one, so a room typed by hand survives a
+        # resent confirmation.
+        if booking.room_type:
+            entry = store.update_entry(entry.id, room_type=booking.room_type)
 
         entry = _finalize_entry(
             cfg,

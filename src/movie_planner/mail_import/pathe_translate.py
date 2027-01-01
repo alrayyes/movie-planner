@@ -46,6 +46,8 @@ def _row_from_envelope(envelope: dict[str, Any]) -> dict[str, Any]:
         row["row"] = booking.row
     if booking.seat:
         row["seat"] = booking.seat
+    if booking.room_type:
+        row["room_type"] = booking.room_type
     return row
 
 

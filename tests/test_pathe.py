@@ -545,3 +545,37 @@ def test_parse_reservering_shape_returns_none_unless_both_header_and_reference_m
     from movie_planner.pathe import _parse_reservering_shape
 
     assert _parse_reservering_shape("Referentie: ABC123", None) is None
+
+
+def _booking(screening_details: str | None) -> PatheBooking:
+    return PatheBooking(
+        title="Dune",
+        date=date(2026, 3, 1),
+        start_time=time(20, 0),
+        end_time=None,
+        cinema="Pathé De Munt",
+        booking_ref="N°1",
+        screening_details=screening_details,
+    )
+
+
+@pytest.mark.parametrize(
+    ("details", "room_type"),
+    [
+        ("English, Auditorium 1 IMAX - Row 5 Seat 17", "IMAX"),
+        ("Auditorium 2 Dolby Cinema", "Dolby Cinema"),
+        ("Auditorium 2 DOLBY ATMOS", "Dolby Atmos"),
+        ("Zaal 3 4DX, Rij 5 Stoel 2", "4DX"),
+        ("Auditorium 4 screenx", "ScreenX"),
+        # A bare "Dolby" could be either product, so it isn't guessed.
+        ("Auditorium 1 DOLBY - Row 5 Seat 17", None),
+        ("Auditorium 7 - Row 1 Seat 2", None),
+        # Only the room's own line counts, not the language line.
+        ("IMAX version, Auditorium 7", None),
+        (None, None),
+    ],
+)
+def test_room_type_comes_from_the_auditorium_line(
+    details: str | None, room_type: str | None
+) -> None:
+    assert _booking(details).room_type == room_type

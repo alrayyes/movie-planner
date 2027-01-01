@@ -48,6 +48,10 @@ whatever the cinema calls it. `update --room-type ""` clears it. The value
 shows up in `show`, is shared through the calendar event and survives
 `export` and `import`.
 
+A Pathé confirmation fills it in when its auditorium line names `IMAX`,
+`Dolby Cinema`, `Dolby Atmos`, `4DX`, or `ScreenX`. A bare `DOLBY` could be
+either Dolby product, so it stays empty.
+
 ## `--json` output
 
 `--json` on `list` or `show` prints every field movie-planner stores for
