@@ -34,8 +34,8 @@ def dispatch(envelope: MailEnvelope, chains: tuple[ChainConfig, ...]) -> Dispatc
         return DispatchResult(envelope=envelope, row=None)
 
     try:
-        # pragma: no mutate marks check=False: it is subprocess.run's own
-        # default, so no test can tell a mutation of it apart.
+        # check=False is subprocess.run's own default, so None or dropping it
+        # can't be told apart. check=True can, and the nonzero-exit tests cover it.
         result = subprocess.run(  # nosec B603
             shlex.split(chain.translate),
             input=json.dumps(envelope_to_json(envelope)),
