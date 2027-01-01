@@ -433,7 +433,7 @@ def test_calendar_client_update_event() -> None:
         venue=None,
     )
 
-    client.update_event("uid-1", updated_ical)
+    client.update_event("uid-1", updated_ical, owned=frozenset())
 
     assert calendar.events_by_uid["uid-1"].data == updated_ical
 
@@ -1531,3 +1531,109 @@ def test_delete_all_events_on_an_empty_calendar_deletes_nothing() -> None:
     result = CalendarClient(FakeCalendar()).delete_all_events()
 
     assert (result.deleted, result.failed) == (0, 0)
+
+
+def _event(*lines: str) -> str:
+    return "\r\n".join(
+        ["BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", "UID:uid-1", *lines]
+        + ["END:VEVENT", "END:VCALENDAR", ""]
+    )
+
+
+def _updated(existing: str, **values: str) -> str:
+    calendar = FakeCalendar()
+    calendar.events_by_uid["uid-1"] = FakeEvent(data=existing)
+    new = build_vevent(
+        uid="uid-1",
+        title="Dune",
+        entry_date=date(2026, 1, 1),
+        start_time=None,
+        end_time=None,
+        venue=None,
+        extra_properties=values,
+    )
+    CalendarClient(calendar).update_event("uid-1", new, owned=frozenset({"X-ROW", "X-SEAT"}))
+    return calendar.events_by_uid["uid-1"].data
+
+
+def test_update_keeps_what_the_cli_does_not_write() -> None:
+    data = _updated(
+        _event(
+            "SUMMARY:Dune",
+            "X-NOTES:with Sam\\, again",
+            "CATEGORIES:films",
+            "BEGIN:VALARM",
+            "ACTION:DISPLAY",
+            "TRIGGER:-PT1H",
+            "END:VALARM",
+        )
+    )
+
+    assert "X-NOTES:with Sam\\, again" in data
+    assert "CATEGORIES:films" in data
+    assert "BEGIN:VALARM" in data
+
+
+def test_update_replaces_and_clears_what_the_cli_writes() -> None:
+    data = _updated(
+        _event("SUMMARY:Old", "DTEND:20260101T220000", "X-ROW:1", "X-SEAT:2"), **{"X-ROW": "3"}
+    )
+
+    assert "SUMMARY:Dune" in data
+    assert "X-ROW:3" in data
+    assert "X-SEAT" not in data
+    assert "DTEND" not in data
+    assert data.count("SUMMARY") == 1
+
+
+def test_update_warns_before_overwriting_a_web_edit(caplog: pytest.LogCaptureFixture) -> None:
+    _updated(
+        _event("SUMMARY:Dune: web title", "X-ROW:1", "X-LAST-MODIFIED-BY:web"), **{"X-ROW": "3"}
+    )
+
+    assert "SUMMARY" in caplog.text
+    assert "X-ROW" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "existing",
+    [
+        _event("SUMMARY:Old"),
+        _event("SUMMARY:Dune", "DTSTART;VALUE=DATE:20260101", "X-LAST-MODIFIED-BY:web"),
+    ],
+)
+def test_update_is_quiet_without_a_web_edit_to_lose(
+    existing: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    _updated(existing)
+
+    assert caplog.text == ""
+
+
+def test_update_warns_before_bringing_back_a_value_cleared_in_the_web_app(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    _updated(
+        _event("SUMMARY:Dune", "DTSTART;VALUE=DATE:20260101", "X-LAST-MODIFIED-BY:web"),
+        **{"X-ROW": "3"},
+    )
+
+    assert "X-ROW" in caplog.text
+    assert "DESCRIPTION" not in caplog.text
+
+
+def test_every_push_is_marked_as_the_clis(store: Store) -> None:
+    calendar = FakeCalendar()
+    medium = store.add_medium("cinema", is_physical_place=True)
+    entry = store.create_entry(title="Dune", date=date(2026, 1, 1), medium_id=medium.id)
+    sync = CalendarSync(store, CalendarClient(calendar))
+    entry = sync.push_new(entry, venue=None)
+    assert entry.caldav_uid is not None
+    event = calendar.events_by_uid[entry.caldav_uid]
+    assert "X-LAST-MODIFIED-BY:cli" in event.data
+
+    event.data = event.data.replace("X-LAST-MODIFIED-BY:cli", "X-LAST-MODIFIED-BY:web")
+    sync.push_update(entry, venue=None)
+
+    assert "X-LAST-MODIFIED-BY:cli" in event.data
+    assert "X-LAST-MODIFIED-BY:web" not in event.data

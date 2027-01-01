@@ -143,6 +143,53 @@ def build_vevent(
     return cast(bytes, calendar.to_ical()).decode("utf-8")
 
 
+# What build_vevent writes besides the X- properties. DURATION is here because
+# it can't sit beside the DTEND the CLI may write.
+_STANDARD_PROPERTIES = frozenset(
+    {"UID", "SUMMARY", "LOCATION", "DESCRIPTION", "GEO", "DTSTART", "DTEND", "DURATION"}
+)
+
+
+# Differences in these are bookkeeping, not an edit anybody would miss.
+_UNREPORTED_PROPERTIES = frozenset(
+    {"UID", "X-IMPORTER", "X-IMPORTER-VERSION", "X-LAST-MODIFIED-BY"}
+)
+
+
+def _changes(event: icalendar.Component, replacement: icalendar.Component, name: str) -> bool:
+    # The web app drops DESCRIPTION on every edit, so re-adding it is no news.
+    # Any other property it left out was cleared, and this would bring it back.
+    if name not in event:
+        return name in replacement and name != "DESCRIPTION"
+    return name not in replacement or event[name].to_ical() != replacement[name].to_ical()
+
+
+def _merge(existing: str, new: str, owned: frozenset[str]) -> str:
+    """The existing event with the CLI's own properties replaced by the new
+    ones, so anything another app added stays (movie-planner#605).
+    """
+    calendar = icalendar.Calendar.from_ical(existing)
+    event = calendar.walk("VEVENT")[0]
+    replacement = icalendar.Calendar.from_ical(new).walk("VEVENT")[0]
+    owned = owned | _STANDARD_PROPERTIES
+    if str(event.get("X-LAST-MODIFIED-BY", "")) == "web":
+        changed = sorted(
+            name for name in owned - _UNREPORTED_PROPERTIES if _changes(event, replacement, name)
+        )
+        if changed:
+            logger.warning(
+                "%s was edited in the web app; this push changes %s. "
+                "Run `sync pull` first to keep those edits.",
+                replacement["SUMMARY"],
+                ", ".join(changed),
+            )
+    for name in owned:
+        event.pop(name, None)
+        if name in replacement:
+            event[name] = replacement[name]
+    return cast(bytes, calendar.to_ical()).decode("utf-8")
+
+
 class _CalDAVEvent(Protocol):
     """The slice of a caldav.Event (or the test double standing in for
     one) this module needs.
@@ -195,9 +242,10 @@ class CalendarClient:
     def create_event(self, ical_text: str) -> None:
         self._calendar.add_event(ical=ical_text)
 
-    def update_event(self, uid: str, ical_text: str) -> None:
+    def update_event(self, uid: str, ical_text: str, *, owned: frozenset[str]) -> None:
+        """`owned` names the X- properties the CLI writes, set or not."""
         event = self._calendar.event_by_uid(uid)
-        event.data = ical_text
+        event.data = _merge(event.data, ical_text, owned)
         event.save()
 
     def delete_event(self, uid: str) -> None:
@@ -218,7 +266,7 @@ class CalendarClient:
         return PurgeResult(deleted=deleted, failed=failed)
 
 
-def _extra_properties(
+def _extra_values(
     entry: Entry,
     *,
     city: str | None = None,
@@ -226,8 +274,8 @@ def _extra_properties(
     street_address: str | None = None,
     postal_code: str | None = None,
     importer: str | None = None,
-) -> dict[str, str]:
-    values: dict[str, str | None] = {
+) -> dict[str, str | None]:
+    return {
         "X-POSTER-URL": entry.poster_url,
         "X-DIRECTOR": entry.director,
         "X-ACTORS": entry.actors,
@@ -293,9 +341,14 @@ def _extra_properties(
         # importer (a test using CalendarSync directly, say) gets
         # neither property, rather than a guessed "unknown" importer
         # with a real version attached to it.
+        # The web app logs an outside change only when this isn't "web".
+        "X-LAST-MODIFIED-BY": "cli",
         "X-IMPORTER": importer,
         "X-IMPORTER-VERSION": version("movie-planner") if importer else None,
     }
+
+
+def _set_only(values: dict[str, str | None]) -> dict[str, str]:
     return {name: value for name, value in values.items() if value}
 
 
@@ -330,13 +383,15 @@ class CalendarSync:
             end_time=entry.end_time,
             venue=venue,
             description=build_description(entry, chain=chain, screening_details=screening_details),
-            extra_properties=_extra_properties(
-                entry,
-                city=city,
-                country=country,
-                street_address=street_address,
-                postal_code=postal_code,
-                importer=importer,
+            extra_properties=_set_only(
+                _extra_values(
+                    entry,
+                    city=city,
+                    country=country,
+                    street_address=street_address,
+                    postal_code=postal_code,
+                    importer=importer,
+                )
             ),
             geo=geo,
         )
@@ -384,6 +439,14 @@ class CalendarSync:
     ) -> None:
         if entry.caldav_uid is None:
             raise CalendarSyncError(f"'{entry.title}' has never been synced to the calendar")
+        values = _extra_values(
+            entry,
+            city=city,
+            country=country,
+            street_address=street_address,
+            postal_code=postal_code,
+            importer=importer,
+        )
         ical_text = build_vevent(
             uid=entry.caldav_uid,
             title=entry.title,
@@ -392,19 +455,12 @@ class CalendarSync:
             end_time=entry.end_time,
             venue=venue,
             description=build_description(entry, chain=chain, screening_details=screening_details),
-            extra_properties=_extra_properties(
-                entry,
-                city=city,
-                country=country,
-                street_address=street_address,
-                postal_code=postal_code,
-                importer=importer,
-            ),
+            extra_properties=_set_only(values),
             geo=geo,
         )
         logger.debug("Calendar push (update, uid=%s):\n%s", entry.caldav_uid, ical_text)
         try:
-            self._client.update_event(entry.caldav_uid, ical_text)
+            self._client.update_event(entry.caldav_uid, ical_text, owned=frozenset(values))
         except NotFoundError:
             # The calendar no longer has this UID - wiped or rebuilt
             # out-of-band (movie-planner#166). Treat the entry as never

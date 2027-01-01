@@ -156,6 +156,9 @@ either.
     refresh that gets a thinner TMDb response than a previous one (a
     missing sub-resource, a transient gap in TMDb's own data) never
     resets an already-known value on any of these back to unset.
+  - **`X-LAST-MODIFIED-BY`** — `cli` on every push. movie-planner-web
+    writes `web`, and logs an outside change only when the value is
+    something else.
   - **`X-IMPORTER`**/**`X-IMPORTER-VERSION`** — debugging provenance
     (issue #257): which movie-planner command performed this push
     (`log`, `import:csv`, `import:json`, `from-pathe-email`,
@@ -326,9 +329,16 @@ holds for anything external editing the calendar directly.
 
 ## A note for anything else editing the calendar
 
-Aside from `sync pull` (below), movie-planner never reads the calendar
-back, so it has no way to detect or react to an external edit on its
-own. movie-planner-web (a separate, read/write consumer) parses
+An update changes the event that's already there. The CLI replaces
+`UID`, `SUMMARY`, `LOCATION`, `DESCRIPTION`, `GEO`, `DTSTART`, `DTEND`,
+`DURATION` and the `X-*` properties described above, and removes the
+ones it has no value for. Everything else stays: other `X-*` properties,
+other standard properties and alarms. If the event says
+`X-LAST-MODIFIED-BY:web`, the CLI warns which of its values the push
+changes, including one the web app had cleared.
+
+Aside from that and `sync pull` (below), movie-planner never reads the
+calendar back. movie-planner-web (a separate, read/write consumer) parses
 `DESCRIPTION` when its own `X-*` properties aren't present yet, and
 writes those `X-*` properties on its first edit of an entry — after
 that, its own properties take priority over parsing `DESCRIPTION`
