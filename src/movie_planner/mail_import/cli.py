@@ -146,7 +146,7 @@ def init(
             help="Path to write config.toml. Defaults to the XDG location "
             "($XDG_CONFIG_HOME/pathe-mail-import/config.toml, or "
             "~/.config/pathe-mail-import/config.toml if that's unset). Point this at the "
-            "same path as movie-planner's own config to share one file (issue #157)."
+            "same path as movie-planner's own config to share one file."
         ),
     ] = None,
     force: Annotated[
@@ -194,7 +194,7 @@ def init(
         typer.Option(
             help="Path to a local mbox file (INBOX, typically). Required for --source mbox. "
             "A second config edit can add mail.mbox.extra_paths afterward to also scan an "
-            "Archive folder or similar (issue #188) - not offered as an init prompt, since "
+            "Archive folder or similar - not offered as an init prompt, since "
             "most setups only need the one file."
         ),
     ] = None,
@@ -229,7 +229,7 @@ def init(
     not given as a flag, unless running non-interactively (no TTY), in
     which case a missing required value fails clearly rather than
     hanging on a prompt that will never be answered. Sharing the file
-    with movie-planner (issue #157): if it already exists but has no
+    with movie-planner: if it already exists but has no
     [mail_import] section yet - e.g. movie-planner already wrote its
     own [movie_planner] section there - this adds this tool's section
     alongside it, no --force needed.

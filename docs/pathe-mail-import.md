@@ -57,7 +57,7 @@ package, same caveat as the preceding paragraph.
 A TOML file at `$XDG_CONFIG_HOME/pathe-mail-import/config.toml`
 (`~/.config/pathe-mail-import/config.toml` if `XDG_CONFIG_HOME` isn't
 set) - its own default path, separate from `movie-planner`'s own
-`config.toml`, but the two can share one file (issue #157): point
+`config.toml`, but the two can share one file: point
 `--config` at the same path as `movie-planner`'s and `pathe-mail-import
 init` adds its own `[mail_import]` section alongside `movie-planner`'s
 `[movie_planner]` one, rather than overwriting the file.
@@ -95,7 +95,7 @@ For a mbox source, `path` stays the one required, standard mailbox
 (INBOX, typically) - `extra_paths` is optional, and scans one or more
 additional mbox files (for example, a `Archive` folder a mail client
 moved older messages into) in the same `fetch` run, merging the
-results (issue #188). A message present in more than one configured
+results. A message present in more than one configured
 file (matched by its `Message-ID`) is only ever counted once.
 
 Real Pathé booking confirmations come from `service.pathe.nl`, not the
@@ -104,7 +104,7 @@ membership invoice) uses other subdomains and is correctly left
 unrecognized by a chain scoped this narrowly.
 
 **One project's history can span more than one mail account, not just
-more than one folder of the same account** (issue #200). `extra_paths`
+more than one folder of the same account**. `extra_paths`
 above only adds more mbox files to a single `MboxMailClient` run - a
 completely different account (a different mailbox, possibly a different
 provider) needs its own `pathe-mail-import fetch --config <path>`
@@ -114,7 +114,7 @@ mbox copy, say).
 
 For a Maildir source, `path` points at the Maildir directory itself
 (the folder holding `cur`/`new`/`tmp`, not one of those three) - mutt's
-own default local sync format (issue #208), which
+own default local sync format, which
 `MboxMailClient`/`extra_paths` can't read regardless of how many mbox
 files are configured, since a Maildir mailbox is one file per message
 rather than a single mbox file.
