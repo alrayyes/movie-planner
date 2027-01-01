@@ -5,6 +5,8 @@ MailClient port, two adapters" decision.
 """
 
 import imaplib
+import ipaddress
+import ssl
 from collections.abc import Callable, Iterable, Sequence
 from datetime import datetime
 from typing import Any, Protocol
@@ -20,8 +22,24 @@ class _ImapConnection(Protocol):
     def logout(self) -> tuple[str, Any]: ...
 
 
+def _is_this_machine(host: str) -> bool:
+    if host.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 def _default_connect(host: str, port: int) -> _ImapConnection:
-    return imaplib.IMAP4_SSL(host, port)
+    # Without a context, imaplib verifies nothing.
+    context = ssl.create_default_context()
+    if _is_this_machine(host):
+        # Proton Mail Bridge signs its own certificate, and nothing leaves
+        # the machine on the way to it.
+        context.check_hostname = False  # pragma: no mutate - None is the same
+        context.verify_mode = ssl.CERT_NONE
+    return imaplib.IMAP4_SSL(host, port, ssl_context=context)
 
 
 class ImapMailClient:

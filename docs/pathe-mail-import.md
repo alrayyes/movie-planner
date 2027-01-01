@@ -91,6 +91,12 @@ An older config file with `[mail]`/`[[chains]]` at the top level (no
 `[mail_import]` wrapper) still loads exactly as before - nothing to
 migrate for an existing setup.
 
+The IMAP connection uses TLS from the start, and checks the server's
+certificate and hostname. A server on this machine (`127.0.0.1`, `::1`
+or `localhost`) is the exception: Proton Mail Bridge signs its own
+certificate, so any certificate is accepted there. Bridge offers STARTTLS
+unless you switch its IMAP connection mode to SSL, which this tool needs.
+
 For a mbox source, `path` stays the one required, standard mailbox
 (INBOX, typically) - `extra_paths` is optional, and scans one or more
 additional mbox files (for example, a `Archive` folder a mail client
