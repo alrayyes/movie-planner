@@ -21,9 +21,8 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
 
-permissions:
-  contents: write
-  pull-requests: write
+# The merge runs on RELEASE_TOKEN, so GITHUB_TOKEN gets nothing.
+permissions: {}
 
 concurrency:
   group: release-auto-merge-${{ github.ref }}
