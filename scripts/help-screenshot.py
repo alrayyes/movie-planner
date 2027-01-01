@@ -20,7 +20,9 @@ def main() -> None:
     )
     console = Console(record=True, width=WIDTH, file=io.StringIO())
     console.print(Text.from_ansi(result.stdout.rstrip()))
-    console.save_svg(str(SVG), title="movie-planner --help")
+    svg = console.export_svg(title="movie-planner --help")
+    # Thousands of entities trip up SVG tools; the literal character draws the same.
+    SVG.write_text(svg.replace("&#160;", "\xa0"), encoding="utf-8")
 
 
 if __name__ == "__main__":
