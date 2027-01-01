@@ -65,10 +65,7 @@ class ImapMailClient:
             message_ids = data[0].split() if data and data[0] else []
 
             for message_id in message_ids:
-                # Codec names are looked up case-insensitively, so a mutant
-                # that changes the case here can't be told apart.
-                sequence_number = message_id.decode("ascii")  # pragma: no mutate
-                fetch_status, msg_data = conn.fetch(sequence_number, "(RFC822)")
+                fetch_status, msg_data = conn.fetch(message_id.decode(), "(RFC822)")
                 if fetch_status != "OK" or not msg_data:
                     continue
                 first = msg_data[0]
@@ -77,9 +74,7 @@ class ImapMailClient:
                 raw_bytes = first[1]
                 if not isinstance(raw_bytes, bytes | bytearray):
                     continue
-                # "utf-8" is decode()'s default, in any case, so mutants of
-                # it can't be told apart either. The tests cover errors=.
-                yield bytes(raw_bytes).decode("utf-8", errors="replace")  # pragma: no mutate
+                yield bytes(raw_bytes).decode(errors="replace")
         finally:
             conn.logout()
 
