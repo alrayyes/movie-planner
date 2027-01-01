@@ -10,8 +10,9 @@ All the Python tiers live in `tests/`.
 
 - **Unit:** one module, with fakes from `tests/fakes.py`, in
   `tests/test_<module>.py`.
-- **Command:** a command through Typer's `CliRunner`, in `tests/test_cli.py` and
-  `tests/test_*import*.py`.
+- **Command:** a command through Typer's `CliRunner`, mostly in
+  `tests/test_cli.py`. The export, list filter, venue, import, and mail import
+  commands have their own files.
 - **Process:** the three tools piped together, in
   `tests/test_mail_import_pipe_e2e.py`.
 - **Container:** a real CalDAV or IMAP server, in `tests/test_e2e.py` and
