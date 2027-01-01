@@ -265,7 +265,7 @@ four-digit release year (OMDb sometimes returns a range like
 `2019-2023` for a series; the first year in it is what's stored) -
 `released`, unlike it, keeps OMDb's own full date string unparsed.
 
-Those extra fields deliberately don't factor into whether an
+The fields in that bracketed list deliberately don't factor into whether an
 entry "needs" an OMDb fetch (`needs_omdb_fetch` in
 [`src/movie_planner/omdb.py`](../src/movie_planner/omdb.py)): several
 of them (`dvd`/`box_office`/`production`/`website` especially) are
@@ -383,10 +383,9 @@ property doesn't by itself mean someone removed it on purpose.
 exactly matches the event's own `X-CITY`/`X-COUNTRY` (and, when
 present, `X-STREET-ADDRESS`/`X-POSTAL-CODE`) - the fuller
 shape is tried first, since it's the more specific match, falling back
-to the plain "name, city, country" shape. A bug here, since fixed in
-movie-planner-web, tried only the plain shape, so it never matched the fuller
-one - the postal code sits between the comma and the city - and
-`sync pull` ended up treating the venue's _entire_ `LOCATION` string as
-its name. `locations venues merge-aliases` (Venue identity, earlier in
-this file) catches and fixes any venue row this already created, the
-same way it already fixed an older aliased name.
+to the plain "name, city, country" shape. A bug here, since fixed, tried only
+the plain shape, so it never matched the fuller one - the postal code sits
+between the comma and the city - and `sync pull` ended up treating the venue's
+_entire_ `LOCATION` string as its name. `locations venues merge-aliases` (Venue
+identity, earlier in this file) catches and fixes any venue row this already
+created, the same way it already fixed an older aliased name.

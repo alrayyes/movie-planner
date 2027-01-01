@@ -1715,7 +1715,7 @@ def venues_merge_aliases(
     caught two ways: a screen/format suffix baked into the name (e.g.
     "De Munt 4DX" alongside "De Munt") - fixes rows created before
     `log`/`import`/`add` started resolving these automatically - and a
-    known venue's own LOCATION string baked whole into the venue name
+    known venue's own LOCATION string baked whole into the venue name,
     which an older `sync pull` could produce. Doesn't touch the
     calendar - a merged venue's already-pushed events still show the
     old LOCATION string until `sync refresh --force` re-pushes them.
