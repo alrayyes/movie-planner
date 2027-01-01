@@ -105,3 +105,6 @@ def test_auto_merge_uses_the_subject_and_drops_a_stale_one() -> None:
     # A GITHUB_TOKEN merge starts no workflow on main.
     assert "on: pull_request_target\n" in workflow
     assert "secrets.GITHUB_TOKEN" not in workflow
+    # What keeps a fork's pull request from being merged with the token.
+    assert "github.event.pull_request.user.login == 'dependabot[bot]' &&" in workflow
+    assert "github.event.pull_request.head.repo.full_name == github.repository &&" in workflow
