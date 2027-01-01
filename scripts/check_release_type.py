@@ -43,7 +43,8 @@ def staged_files(subject: str) -> list[str]:
     # An amend keeps the subject and stages only the addition, so compare with
     # the commit being replaced.
     amending = git("log", "-1", "--format=%s") == [subject]
-    return git("diff", "--cached", "--name-only", "HEAD~1" if amending else "HEAD")
+    base = "HEAD~1" if amending else "HEAD"
+    return git("diff", "--cached", "--no-renames", "--name-only", base)
 
 
 def main(mode: str, *args: str) -> int:
@@ -57,7 +58,7 @@ def main(mode: str, *args: str) -> int:
             for sha, _, subject in (commit.partition(" ") for commit in commits)
         ]
     else:
-        found = [problem(args[0], sys.stdin.read().split())]
+        found = [problem(args[0], sys.stdin.read().splitlines())]
     for message in filter(None, found):
         print(message, file=sys.stderr)
     return 1 if any(found) else 0

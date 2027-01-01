@@ -132,3 +132,28 @@ def test_the_range_check_names_the_offending_commit(repo: Path) -> None:
 )
 def test_the_check_is_wired_in(path: str, command: str) -> None:
     assert command in (ROOT / path).read_text()
+
+
+def test_a_file_name_with_a_space_is_one_file(tmp_path: Path) -> None:
+    result = run(tmp_path, "title", "fix: x", stdin="tests/my file.txt\n")
+
+    assert result.returncode == 1
+
+
+def test_the_hook_counts_both_ends_of_a_rename(repo: Path) -> None:
+    write(repo, "src/a.py", "a = 1\n")
+    git(repo, "commit", "-q", "-m", "chore: add")
+    (repo / "tests").mkdir()
+    git(repo, "mv", "src/a.py", "tests/a.py")
+    (repo / "message").write_text("fix: move\n")
+
+    assert run(repo, "hook", "message").returncode == 0
+
+
+def test_the_title_step_uses_the_current_base_and_fails_on_a_broken_listing() -> None:
+    workflow = (ROOT / ".github/workflows/pr-title.yml").read_text()
+
+    # pull_request_target's GITHUB_SHA is the base branch's tip; the event's
+    # base.sha can predate the script. `shell: bash` is what sets pipefail.
+    assert "check_release_type.py?ref=$GITHUB_SHA" in workflow
+    assert "shell: bash" in workflow
