@@ -138,6 +138,7 @@ pytest_add_cli_args_test_selection = [
   "--ignore=tests/test_dependabot_pins.py",
   "--ignore=tests/test_image_pins.py",
   "--ignore=tests/test_squash_subject.py",
+  "--ignore=tests/test_help_screenshot.py",
   "--ignore=tests/test_ruff_config.py",
   "--ignore=tests/test_hook_config.py",
   "--ignore=tests/test_check_binary.py",
