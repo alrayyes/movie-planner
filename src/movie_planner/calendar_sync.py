@@ -4,6 +4,7 @@ decisions. Nothing here ever reads the calendar back into the store.
 """
 
 import logging
+import re
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -73,6 +74,22 @@ def build_description(
     return "\n".join(lines) if lines else None
 
 
+def escape_text(value: str) -> str:
+    """RFC 5545 section 3.3.11 TEXT escaping. icalendar applies it to the
+    properties it knows and leaves `X-*` ones alone, but movie-planner-web
+    escapes those too, so we do."""
+    for plain, escaped in (("\\", "\\\\"), (";", "\\;"), (",", "\\,"), ("\r\n", "\\n")):
+        value = value.replace(plain, escaped)
+    return value.replace("\n", "\\n")
+
+
+def unescape_text(value: str) -> str:
+    """The reverse, in one pass so an escaped backslash isn't read twice. A
+    backslash that starts no escape stays, for values written before this."""
+    newlines = {"n": "\n", "N": "\n"}
+    return re.sub(r"\\([nN,;\\])", lambda match: newlines.get(match[1], match[1]), value)
+
+
 def build_vevent(
     *,
     uid: str,
@@ -110,7 +127,7 @@ def build_vevent(
     if geo is not None:
         event.add("geo", geo)
     for name, value in (extra_properties or {}).items():
-        event.add(name, value)
+        event.add(name, escape_text(value))
 
     if start_time is None:
         event.add("dtstart", entry_date)

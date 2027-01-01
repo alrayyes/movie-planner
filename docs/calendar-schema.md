@@ -185,7 +185,7 @@ X-BUDGET:10000000
 X-CERTIFICATION:PG-13
 X-COLLECTION:Insidious Collection
 X-GENRE:Horror
-X-KEYWORDS:haunted house, medium, supernatural
+X-KEYWORDS:haunted house\, medium\, supernatural
 X-POPULARITY:45.231
 X-POSTAL-CODE:1017 RP
 X-STREET-ADDRESS:Kleine-Gartmanplantsoen 15-19
@@ -193,11 +193,13 @@ END:VEVENT
 END:VCALENDAR
 ```
 
-Note the commas in `X-KEYWORDS` aren't backslash-escaped the way the ones
-in `LOCATION` are - `LOCATION` is one of iCalendar's own known TEXT-typed
-properties, so the `icalendar` library escapes it automatically; a custom
-`X-*` property is opaque to it and gets added as a plain string, no
-escaping applied.
+Commas, semicolons, backslashes and newlines are backslash-escaped in
+`X-*` values too, as [RFC 5545 section
+3.3.11](https://www.rfc-editor.org/rfc/rfc5545#section-3.3.11) describes. The
+`icalendar` library only does that for the properties it knows, so
+movie-planner does both directions for its own. A backslash that starts no escape
+is read as a backslash, which keeps values written before this intact, unless
+one happens to hold `\,`, `\;`, `\\` or `\n`: those are now read as escapes.
 
 Line-folded per RFC 5545 (75-octet limit, continuation lines start with a
 single space) - a real `LOCATION` this long always wraps like this; a

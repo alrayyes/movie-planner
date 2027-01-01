@@ -670,8 +670,8 @@ def test_push_new_includes_director_actors_genre_and_year_as_x_properties(store:
     assert synced.caldav_uid is not None
     ical_text = calendar.events_by_uid[synced.caldav_uid].data
     assert "X-DIRECTOR:Denis Villeneuve" in ical_text
-    assert "X-ACTORS:Timothée Chalamet, Rebecca Ferguson, Zendaya" in ical_text
-    assert "X-GENRE:Action, Adventure, Drama" in ical_text
+    assert r"X-ACTORS:Timothée Chalamet\, Rebecca Ferguson\, Zendaya" in ical_text
+    assert r"X-GENRE:Action\, Adventure\, Drama" in ical_text
     assert "X-YEAR:2021" in ical_text
 
 
@@ -703,15 +703,15 @@ def test_push_new_includes_the_rest_of_omdbs_fields_as_x_properties(store: Store
     ical_text = calendar.events_by_uid[synced.caldav_uid].data
     assert "X-RATED:PG-13" in ical_text
     assert "X-RUNTIME:155 min" in ical_text
-    assert "X-MOVIE-LANGUAGE:English, Mandarin" in ical_text
-    assert "X-MOVIE-COUNTRY:United States, Canada" in ical_text
+    assert r"X-MOVIE-LANGUAGE:English\, Mandarin" in ical_text
+    assert r"X-MOVIE-COUNTRY:United States\, Canada" in ical_text
     # Not the venue's X-CITY/X-COUNTRY (issue #217) - genuinely
     # different data, so it needs its own, differently-named property.
     assert "X-COUNTRY:" not in ical_text
     assert "X-METASCORE:74" in ical_text
-    assert "X-IMDB-VOTES:757,451" in ical_text
+    assert r"X-IMDB-VOTES:757\,451" in ical_text
     assert "X-DVD:22 Nov 2021" in ical_text
-    assert "X-BOX-OFFICE:$108,327,830" in ical_text
+    assert r"X-BOX-OFFICE:$108\,327\,830" in ical_text
     assert "X-PRODUCTION:Legendary Pictures" in ical_text
     assert "X-WEBSITE:https://www.dunemovie.com" in ical_text
 
@@ -791,7 +791,7 @@ def test_push_new_includes_tmdbs_own_fields_as_x_properties(store: Store) -> Non
     ical_text = calendar.events_by_uid[synced.caldav_uid].data
     assert "X-COLLECTION:Dune Collection" in ical_text
     assert "X-CERTIFICATION:PG-13" in ical_text
-    assert "X-KEYWORDS:desert, prophecy, sandworm" in ical_text
+    assert r"X-KEYWORDS:desert\, prophecy\, sandworm" in ical_text
     assert "X-BUDGET:165000000" in ical_text
     assert "X-POPULARITY:245.318" in ical_text
 
