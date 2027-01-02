@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.41.6](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.41.5...movie-planner-v1.41.6) (2027-01-02)
+
+
+### Bug Fixes
+
+* stop mail clients crashing on odd mail ([#693](https://github.com/alrayyes/movie-planner/issues/693)) ([2e7bc60](https://github.com/alrayyes/movie-planner/commit/2e7bc60b55afcc99ef8e57465226a0fa53b0d65c))
+
 ## [1.41.5](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.41.4...movie-planner-v1.41.5) (2027-01-02)
 
 
