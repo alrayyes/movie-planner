@@ -347,3 +347,27 @@ def test_fetch_keeps_both_messages_with_an_empty_message_id(tmp_path: Path, empt
     raw = list(MboxMailClient(path).fetch(["example-chain.com"]))
 
     assert len(raw) == 2
+
+
+def _nested(depth: int) -> str:
+    """Headers and body of a message whose parts nest `depth` deep."""
+    opening = "".join(
+        f"Content-Type: multipart/mixed; boundary=b{n}\n\n--b{n}\n" for n in range(depth)
+    )
+    return f"<deep@example-chain.com>\n{opening}\nbottom"
+
+
+def test_fetch_skips_a_deeply_nested_message_and_reads_the_rest(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = _write_mbox(
+        tmp_path,
+        _mbox_message(message_id=_nested(2000), body="deep"),
+        _mbox_message(message_id="<b@example-chain.com>", body="fine"),
+    )
+
+    raw = list(MboxMailClient(path).fetch(["example-chain.com"]))
+
+    assert len(raw) == 1
+    assert "fine" in raw[0]
+    assert "RecursionError" in caplog.text

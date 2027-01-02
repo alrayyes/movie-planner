@@ -241,3 +241,33 @@ def test_fetch_skips_and_names_a_message_it_cannot_read(
     )
     assert "a\x0cb" not in caplog.messages[0]
     assert caplog.messages[0].endswith("Error")
+
+
+def test_fetch_skips_a_deeply_nested_message_and_reads_the_rest(
+    write_maildir: Callable[..., Path], caplog: pytest.LogCaptureFixture
+) -> None:
+    good = _message(date="Mon, 06 Jul 2026 08:00:00 +0200", subject="Good")
+    deep = "".join(f"Content-Type: multipart/mixed; boundary=b{n}\n\n--b{n}\n" for n in range(2000))
+    path = write_maildir(good, deep)
+
+    raw_messages = list(MaildirMailClient(path).fetch(["example-chain.com"]))
+
+    assert [extract_envelope(raw).subject for raw in raw_messages] == ["Good"]
+    assert "RecursionError" in caplog.text
+    assert str(path) in caplog.text
+
+
+def test_fetch_passes_over_a_message_that_has_gone_and_reads_the_rest(
+    write_maildir: Callable[..., Path],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    path = write_maildir(_message(date="Mon, 06 Jul 2026 08:00:00 +0200", subject="Good"))
+    listed = list(mailbox.Maildir(str(path)).iterkeys())
+    # Listed, then moved by the mail client before it could be read.
+    monkeypatch.setattr(mailbox.Maildir, "iterkeys", lambda _: iter(["gone", *listed]))
+
+    raw_messages = list(MaildirMailClient(path).fetch(["example-chain.com"]))
+
+    assert [extract_envelope(raw).subject for raw in raw_messages] == ["Good"]
+    assert caplog.messages == []

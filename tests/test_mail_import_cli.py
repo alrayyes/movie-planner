@@ -850,3 +850,30 @@ def test_fetch_names_a_message_it_cannot_decode_and_imports_the_rest(tmp_path: P
         "Skipped an unreadable message (Mon, 06 Jul 2026 08:00:00 +0200, "
         "noreply@service.pathe.nl): email can't be decoded: LookupError"
     )
+
+
+def test_fetch_names_a_deeply_nested_message_from_a_server_and_goes_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    headers = "From: noreply@service.pathe.nl\nDate: Mon, 06 Jul 2026 08:00:00 +0200\n"
+    deep = headers + "".join(
+        f"Content-Type: multipart/mixed; boundary=b{n}\n\n--b{n}\n" for n in range(2000)
+    )
+    fine = headers + "Subject: Fine\n\nbody\n"
+
+    class _Server:
+        def fetch(self, domains: object, **kwargs: object) -> list[str]:
+            return [deep, fine]
+
+    monkeypatch.setattr("movie_planner.mail_import.cli._build_client", lambda source: _Server())
+    config_path = tmp_path / "config.toml"
+    runner.invoke(
+        app,
+        ["init", "--config", str(config_path), "--source", "mbox", "--mbox-path", str(tmp_path)],
+    )
+
+    result = runner.invoke(app, ["fetch", "--config", str(config_path), "--envelopes-only"])
+
+    assert result.exit_code == 0, result.output
+    assert [json.loads(line)["subject"] for line in result.stdout.splitlines()] == ["Fine"]
+    assert "Skipped an unreadable message (Mon, 06 Jul 2026" in result.stderr
