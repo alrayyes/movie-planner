@@ -12,7 +12,7 @@ import re
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date, time
+from datetime import date, datetime, time
 from pathlib import Path
 from typing import Annotated, Any, cast
 
@@ -30,6 +30,7 @@ from movie_planner.calendar_pull import (
     ParsedEvent,
     RemovedCandidate,
     detect_candidates,
+    parse_event,
 )
 from movie_planner.calendar_sync import CalendarClient, CalendarSync
 from movie_planner.display import (
@@ -2291,8 +2292,7 @@ def _prompt_medium_name(store: Store, parsed: ParsedEvent) -> Medium:
     return store.get_or_create_medium(name, is_physical_place=parsed.venue_name is not None)
 
 
-def _apply_new_candidate(store: Store, parsed: ParsedEvent) -> None:
-    medium_row = _prompt_medium_name(store, parsed)
+def _apply_new_candidate(store: Store, parsed: ParsedEvent, medium_row: Medium) -> None:
     venue_row = store.get_or_create_venue(parsed.venue_name) if parsed.venue_name else None
     entry = store.create_entry(
         title=parsed.title,
@@ -2358,7 +2358,8 @@ def _handle_candidate(store: Store, candidate: Candidate) -> bool:
         typer.echo(_describe_new_candidate(candidate.parsed))
         if not typer.confirm("Log this as a new entry?"):
             return False
-        _apply_new_candidate(store, candidate.parsed)
+        medium_row = _prompt_medium_name(store, candidate.parsed)
+        _apply_new_candidate(store, candidate.parsed, medium_row)
         return True
     if isinstance(candidate, ChangedCandidate):
         typer.echo(_describe_changed_candidate(candidate))
@@ -2382,8 +2383,75 @@ def _handle_candidate(store: Store, candidate: Candidate) -> bool:
     return True
 
 
+def _default_medium(store: Store, parsed: ParsedEvent) -> Medium:
+    # The calendar has no medium, and an overwrite asks nothing per event.
+    if parsed.venue_name:
+        return store.get_or_create_medium("cinema", is_physical_place=True)
+    return store.get_or_create_medium("unknown", is_physical_place=False)
+
+
+def _copy_database(store: Store, db_path: Path) -> Path:
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    target = db_path.with_name(f"{db_path.name}.{stamp}.bak")
+    store.backup(target)
+    return target
+
+
+def _overwrite_store(store: Store, db_path: Path, ical_texts: list[str], *, yes: bool) -> None:
+    """Makes the local store match the calendar, after one question."""
+    if not ical_texts:
+        # A wrong calendar URL must not delete every entry.
+        typer.echo("The calendar has no events, so nothing was changed.", err=True)
+        raise typer.Exit(1)
+    uids = {parse_event(text).uid for text in ical_texts}
+    candidates = detect_candidates(store, ical_texts)
+    added = [c for c in candidates if isinstance(c, NewCandidate)]
+    links = [c for c in candidates if isinstance(c, LinkCandidate)]
+    changed = sum(isinstance(c, ChangedCandidate | LinkCandidate) for c in candidates)
+    linked = {c.entry.id for c in links}
+    orphans = [e for e in store.list_entries() if e.caldav_uid not in uids and e.id not in linked]
+    if not (added or changed or orphans):
+        typer.echo("Nothing to pull - the calendar matches the local store.")
+        return
+
+    typer.echo(
+        f"Overwrite the local store: {len(added)} to add, {changed} to change, "
+        f"{len(orphans)} to delete."
+    )
+    if not yes and not typer.confirm("Continue?"):
+        typer.echo("Nothing was changed.")
+        return
+    typer.echo(f"Database copied to {_copy_database(store, db_path)}")
+
+    for link in links:
+        store.update_entry(link.entry.id, caldav_uid=link.uid)
+    # Detected again so that a linked entry gets the event's values too.
+    for candidate in detect_candidates(store, ical_texts):
+        if isinstance(candidate, NewCandidate):
+            medium_row = _default_medium(store, candidate.parsed)
+            _apply_new_candidate(store, candidate.parsed, medium_row)
+        elif isinstance(candidate, ChangedCandidate):
+            _apply_changed_candidate(store, candidate)
+    for entry in orphans:
+        store.delete_entry(entry.id)
+    typer.echo(f"Added {len(added)}, changed {changed}, deleted {len(orphans)}.")
+
+
 @sync_app.command("pull")
-def sync_pull(ctx: typer.Context) -> None:
+def sync_pull(
+    ctx: typer.Context,
+    overwrite: Annotated[
+        bool,
+        typer.Option(
+            "--overwrite",
+            help="Make the local store match the calendar, asking once. "
+            "Entries with no event are deleted.",
+        ),
+    ] = False,
+    yes: Annotated[
+        bool, typer.Option("--yes", help="With --overwrite, don't ask for confirmation.")
+    ] = False,
+) -> None:
     """Reads every event on the configured calendar back and reconciles
     it against the local store - the read side of an otherwise
     push-only sync. Presents each new/changed/removed
@@ -2392,10 +2460,15 @@ def sync_pull(ctx: typer.Context) -> None:
     next time, not recorded anywhere. `list`/`show` are entirely
     unaffected - they still only ever read the local store.
     """
+    if yes and not overwrite:
+        raise typer.BadParameter("--yes only works with --overwrite")
     cfg = _cfg(ctx)
     store = _open_store(cfg)
     try:
         client = _connect_calendar(cfg)
+        if overwrite:
+            _overwrite_store(store, cfg.db_path, client.list_events(), yes=yes)
+            return
         candidates = detect_candidates(store, client.list_events())
         if not candidates:
             typer.echo("Nothing to pull - the calendar matches the local store.")

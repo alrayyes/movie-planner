@@ -213,6 +213,14 @@ fields it compares: every structured `X-*` property a push writes, and the
 web app's own notes, ratings and synopsis on an event it saved last. It never reads
 the free-text description.
 
+`sync pull --overwrite` takes the whole calendar instead. It says how many
+entries it'll add, change and delete, and asks once; `--yes` skips the
+question. An entry with no event on the calendar is deleted, including one
+that was never pushed. A new entry gets the medium `cinema` if its event
+names a venue and `unknown` otherwise. The database is copied next to
+itself first and the path of the copy is printed. A calendar with no events
+is refused.
+
 ## `export`
 
 `export` writes your entries as the JSON array `import` reads, the same rows

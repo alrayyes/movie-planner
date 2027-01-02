@@ -9,7 +9,7 @@ import icalendar
 import pytest
 from fakes import FakeCalendar
 from fixtures import PATHE_BOOKING_REF, PATHE_EMAIL_PLAIN
-from typer.testing import CliRunner
+from typer.testing import CliRunner, Result
 
 from movie_planner import cli as cli_module
 from movie_planner import config as config_module
@@ -5789,3 +5789,148 @@ def test_sync_pull_stores_the_events_details(
     (pulled,) = store.list_entries()
     assert (pulled.rated, pulled.popularity) == ("PG-13", 1.5)
     store.close()
+
+
+def _event_ics(uid: str, title: str, *, venue: str | None = None) -> str:
+    return build_vevent(
+        uid=uid,
+        title=title,
+        entry_date=date(2026, 2, 1),
+        start_time=None,
+        end_time=None,
+        venue=venue,
+    )
+
+
+def _store_with_a_change_a_link_and_two_orphans(config_path: Path) -> None:
+    store = _store(config_path)
+    medium = store.get_or_create_medium("netflix", is_physical_place=False)
+    for title, uid in [
+        ("Stale title", "changed"),
+        ("Arrival", "old-uid"),
+        ("Gone from calendar", "gone"),
+        ("Never pushed", None),
+    ]:
+        entry = store.create_entry(title=title, date=date(2026, 2, 1), medium_id=medium.id)
+        if uid:
+            store.update_entry(entry.id, caldav_uid=uid, notes="kept")
+    store.close()
+
+
+def _add_overwrite_events(calendar: FakeCalendar) -> None:
+    calendar.add_event(_event_ics("changed", "Dune"))
+    # Linked to "Arrival" by date and title, and differs from it too.
+    calendar.add_event(_event_ics("new-uid", "Arrival", venue="Rex"))
+    calendar.add_event(_event_ics("added", "Heat", venue="Rex"))
+    calendar.add_event(_event_ics("at-home", "Tron"))
+
+
+def _pull_overwrite(config_path: Path, *args: str, answer: str | None = None) -> Result:
+    return runner.invoke(
+        app, ["--config", str(config_path), "sync", "pull", "--overwrite", *args], input=answer
+    )
+
+
+def test_sync_pull_overwrite_asks_once_and_matches_the_calendar(
+    config_path: Path, calendar: FakeCalendar
+) -> None:
+    _store_with_a_change_a_link_and_two_orphans(config_path)
+    _add_overwrite_events(calendar)
+
+    result = _pull_overwrite(config_path, answer="y\n")
+
+    assert result.exit_code == 0, result.output
+    assert "Overwrite the local store: 2 to add, 2 to change, 2 to delete." in result.output
+    assert result.output.count("[y/N]") == 1
+    assert "Medium" not in result.output
+    assert "Added 2, changed 2, deleted 2." in result.output
+    store = _store(config_path)
+    entries = {e.title: e for e in store.list_entries()}
+    media = {m.id: m for m in store.list_media()}
+    venues = {v.id: v.name for v in store.list_venues()}
+    store.close()
+    assert sorted(entries) == ["Arrival", "Dune", "Heat", "Tron"]
+    assert entries["Arrival"].caldav_uid == "new-uid"
+    assert entries["Arrival"].notes == "kept"
+    assert venues[entries["Arrival"].venue_id or 0] == "Rex"
+    assert media[entries["Heat"].medium_id].name == "cinema"
+    assert media[entries["Heat"].medium_id].is_physical_place
+    assert media[entries["Tron"].medium_id].name == "unknown"
+    assert not media[entries["Tron"].medium_id].is_physical_place
+    again = runner.invoke(app, ["--config", str(config_path), "sync", "pull"])
+    assert "Nothing to pull" in again.output
+
+
+def test_sync_pull_overwrite_copies_the_database_first(
+    config_path: Path, calendar: FakeCalendar, tmp_path: Path
+) -> None:
+    _store_with_a_change_a_link_and_two_orphans(config_path)
+    _add_overwrite_events(calendar)
+    store = _store(config_path)
+    before = store.list_entries()
+    store.close()
+
+    result = _pull_overwrite(config_path, "--yes")
+
+    assert result.exit_code == 0, result.output
+    assert "[y/N]" not in result.output
+    (backup,) = tmp_path.glob("movies.db.*.bak")
+    assert f"Database copied to {backup}" in result.output.replace("\n", "")
+    copy = Store(backup)
+    assert copy.list_entries() == before
+    copy.close()
+
+
+def test_sync_pull_overwrite_declined_writes_nothing(
+    config_path: Path, calendar: FakeCalendar, tmp_path: Path
+) -> None:
+    _store_with_a_change_a_link_and_two_orphans(config_path)
+    _add_overwrite_events(calendar)
+    store = _store(config_path)
+    before = store.list_entries()
+    store.close()
+
+    result = _pull_overwrite(config_path, answer="n\n")
+
+    assert result.exit_code == 0, result.output
+    assert "Nothing was changed." in result.output
+    assert list(tmp_path.glob("*.bak")) == []
+    store = _store(config_path)
+    assert store.list_entries() == before
+    store.close()
+
+
+def test_sync_pull_overwrite_refuses_an_empty_calendar(
+    config_path: Path, calendar: FakeCalendar, tmp_path: Path
+) -> None:
+    _store_with_a_change_a_link_and_two_orphans(config_path)
+
+    result = _pull_overwrite(config_path, "--yes")
+
+    assert result.exit_code == 1
+    assert "The calendar has no events" in result.output
+    store = _store(config_path)
+    assert len(store.list_entries()) == 4
+    store.close()
+
+
+def test_sync_pull_overwrite_with_nothing_to_do_copies_nothing(
+    config_path: Path, calendar: FakeCalendar, tmp_path: Path
+) -> None:
+    store = _store(config_path)
+    medium = store.get_or_create_medium("netflix", is_physical_place=False)
+    entry = store.create_entry(title="Tron", date=date(2026, 2, 1), medium_id=medium.id)
+    store.update_entry(entry.id, caldav_uid="a")
+    store.close()
+    calendar.add_event(_event_ics("a", "Tron"))
+
+    result = _pull_overwrite(config_path)
+
+    assert "Nothing to pull" in result.output
+    assert list(tmp_path.glob("*.bak")) == []
+
+
+def test_sync_pull_yes_needs_overwrite(config_path: Path, calendar: FakeCalendar) -> None:
+    result = runner.invoke(app, ["--config", str(config_path), "sync", "pull", "--yes"])
+
+    assert result.exit_code == 2
