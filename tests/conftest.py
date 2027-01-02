@@ -28,3 +28,5 @@ def _isolated_home(
     monkeypatch.setenv("HOME", str(home))
     for name in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"):
         monkeypatch.delenv(name, raising=False)
+    for name in [n for n in os.environ if n.startswith(("MOVIE_PLANNER_", "PATHE_MAIL_IMPORT_"))]:
+        monkeypatch.delenv(name)

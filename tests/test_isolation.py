@@ -18,3 +18,10 @@ def test_default_paths_are_outside_the_real_home() -> None:
         mail_config_module.default_config_path(),
     ):
         assert not path.is_relative_to(REAL_HOME), path
+
+
+def test_no_movie_planner_variable_reaches_a_test() -> None:
+    # Each one overrides the config file, even one passed with --config.
+    assert [
+        name for name in os.environ if name.startswith(("MOVIE_PLANNER_", "PATHE_MAIL_IMPORT_"))
+    ] == []
