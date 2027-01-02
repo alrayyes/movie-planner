@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.42.0](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.41.7...movie-planner-v1.42.0) (2027-01-02)
+
+
+### Features
+
+* link sync pull events by date and title ([#703](https://github.com/alrayyes/movie-planner/issues/703)) ([08c6f38](https://github.com/alrayyes/movie-planner/commit/08c6f389e320f5b6b6f23e25e3599e3c54aaa6a4))
+
+
+### Bug Fixes
+
+* read back every detail a push writes ([#705](https://github.com/alrayyes/movie-planner/issues/705)) ([adfe68e](https://github.com/alrayyes/movie-planner/commit/adfe68eabb3226586ee72016791815d677b7827d))
+
 ## [1.41.7](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.41.6...movie-planner-v1.41.7) (2027-01-02)
 
 
