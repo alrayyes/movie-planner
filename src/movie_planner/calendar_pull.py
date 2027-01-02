@@ -9,6 +9,8 @@ caller (`cli.py`'s `sync pull`) applies an approved candidate via
 `Store.create_entry`/`update_entry`/`delete_entry`.
 """
 
+import logging
+import math
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -24,6 +26,8 @@ from movie_planner.calendar_sync import (
 )
 from movie_planner.store import Entry, Store
 from movie_planner.venue_locations import KNOWN_VENUE_LOCATIONS
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -81,8 +85,26 @@ def _details(vevent: icalendar.Event) -> dict[str, str | int | float | None]:
     found: dict[str, str | int | float | None] = {}
     for name, (prop, read) in _DETAIL_PROPERTIES.items():
         text = _text(vevent, prop)
-        found[name] = read(text) if text else None
+        if not text:
+            found[name] = None
+            continue
+        try:
+            value = read(text)
+        except ValueError:
+            value = None
+        if value is None or not _storable(value):
+            # Left out, so the stored value is neither offered up nor cleared.
+            logger.warning("%s: can't read %s '%s'.", vevent.get("SUMMARY"), prop, text)
+            continue
+        found[name] = value
     return found
+
+
+def _storable(value: str | int | float) -> bool:
+    if isinstance(value, float):
+        return math.isfinite(value)
+    # SQLite holds a signed 64-bit integer at most.
+    return not isinstance(value, int) or -(2**63) <= value < 2**63
 
 
 def _web_fields(vevent: icalendar.Event) -> dict[str, str | None]:

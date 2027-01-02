@@ -2028,3 +2028,49 @@ def test_push_update_drops_the_old_address_when_the_venue_changes(
     event = _pushed(calendar)
     assert str(event.get("location")) == str(venue)
     assert not [name for name in list(_LOCATION_BLOCK)[1:] if name in event]
+
+
+def test_push_update_writes_the_details_it_has_beside_the_ones_it_keeps(store: Store) -> None:
+    calendar = FakeCalendar()
+    entry = _at_rex(store, calendar)
+
+    CalendarSync(store, CalendarClient(calendar)).push_update(
+        entry, venue="Rex", geo=(3.0, 4.0), postal_code="9999"
+    )
+
+    event = _pushed(calendar)
+    assert event["geo"].to_ical() == "3.0;4.0"
+    assert str(event["X-POSTAL-CODE"]) == "9999"
+    assert str(event["X-CITY"]) == "Springfield"
+    assert event["location"] == "Rex, Springfield, Nowhere"
+
+
+@pytest.mark.parametrize(
+    ("cleared", "gone"),
+    [
+        ({"city": None}, "X-CITY"),
+        ({"country": None}, "X-COUNTRY"),
+        ({"street_address": None}, "X-STREET-ADDRESS"),
+        ({"postal_code": None}, "X-POSTAL-CODE"),
+        ({"latitude": None}, "GEO"),
+        ({"longitude": None}, "GEO"),
+    ],
+)
+def test_push_update_removes_a_detail_cleared_from_the_venue(
+    store: Store, cleared: dict[str, None], gone: str
+) -> None:
+    calendar = FakeCalendar()
+    entry = _at_rex(store, calendar)
+    venue = store.get_or_create_venue("Rex")
+    store.update_venue("Rex", **cleared)
+    entry = store.update_entry(entry.id, venue_id=venue.id)
+
+    CalendarSync(store, CalendarClient(calendar)).push_update(entry, venue="Rex")
+
+    event = _pushed(calendar)
+    assert gone not in event
+    # A cleared address part rewrites LOCATION; cleared coordinates don't.
+    expected = "Rex, Springfield, Nowhere" if gone == "GEO" else "Rex"
+    assert str(event["location"]) == expected
+    kept = set(list(_LOCATION_BLOCK)[1:]) - {gone}
+    assert kept <= set(event)

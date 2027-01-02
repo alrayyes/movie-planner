@@ -266,21 +266,34 @@ def _changes(event: icalendar.Component, replacement: icalendar.Component, name:
 
 
 # Where a viewing was, as build_vevent writes it for a venue with a known address.
-_PLACE_PROPERTIES = frozenset(
-    {"LOCATION", "GEO", "X-CITY", "X-COUNTRY", "X-STREET-ADDRESS", "X-POSTAL-CODE"}
-)
+# The venue columns behind each property a push writes about the place.
+_PLACE_COLUMNS = {
+    "X-CITY": ("city",),
+    "X-COUNTRY": ("country",),
+    "X-STREET-ADDRESS": ("street_address",),
+    "X-POSTAL-CODE": ("postal_code",),
+    "GEO": ("latitude", "longitude"),
+}
 
 
-def _knows_more_about_the_place(
-    event: icalendar.Component, replacement: icalendar.Component
-) -> bool:
-    """True when the push names the event's own venue and has no address for it,
-    so writing the CLI's version would only lose what the event holds.
+def _places_to_keep(
+    event: icalendar.Component, replacement: icalendar.Component, cleared: set[str]
+) -> set[str]:
+    """What the event says about the push's own venue that the push has nothing
+    for, so writing the CLI's version would only lose it. A detail cleared from
+    the venue on purpose isn't kept.
     """
     if "X-CITY" in replacement or "LOCATION" not in event or "LOCATION" not in replacement:
-        return False
+        return set()
     held, pushed = str(event["LOCATION"]), str(replacement["LOCATION"])
-    return held == pushed or ("X-CITY" in event and held.startswith(f"{pushed}, "))
+    if held != pushed and not ("X-CITY" in event and held.startswith(f"{pushed}, ")):
+        return set()
+    unset = {prop for prop, columns in _PLACE_COLUMNS.items() if cleared.intersection(columns)}
+    kept = {p for p in _PLACE_COLUMNS if p not in replacement and p not in unset}
+    # LOCATION spells out the address, so clearing any part of it rewrites it.
+    if not unset - {"GEO"}:
+        kept.add("LOCATION")
+    return kept
 
 
 def _merge(
@@ -289,6 +302,7 @@ def _merge(
     owned: frozenset[str],
     web_values: Mapping[str, str | None],
     cleared: Mapping[str, set[str]],
+    cleared_place: set[str],
 ) -> str:
     """The existing event with the CLI's own properties replaced by the new
     ones, so anything another app added stays (movie-planner#605).
@@ -299,8 +313,7 @@ def _merge(
     event = next((e for e in events if "RECURRENCE-ID" not in e), events[0])
     replacement = icalendar.Calendar.from_ical(new).walk("VEVENT")[0]
     owned = owned | _STANDARD_PROPERTIES
-    if _knows_more_about_the_place(event, replacement):
-        owned -= _PLACE_PROPERTIES
+    owned -= _places_to_keep(event, replacement, cleared_place)
     _warn_about_cleared_web_values(event, str(replacement["SUMMARY"]), web_values)
     saved_by_web = _saved_by_web(event)
     # Read before the web app's copies are overwritten.
@@ -398,13 +411,16 @@ class CalendarClient:
         owned: frozenset[str],
         web_values: Mapping[str, str | None] | None = None,
         cleared: Mapping[str, set[str]] | None = None,
+        cleared_place: set[str] | None = None,
     ) -> None:
         """`owned` names the X- properties the CLI writes, set or not.
         `cleared` has the earlier values of each web app property whose value
         the CLI no longer holds.
         """
         event = self._calendar.event_by_uid(uid)
-        event.data = _merge(event.data, ical_text, owned, web_values or {}, cleared or {})
+        event.data = _merge(
+            event.data, ical_text, owned, web_values or {}, cleared or {}, cleared_place or set()
+        )
         event.save()
 
     def delete_event(self, uid: str) -> None:
@@ -618,6 +634,9 @@ class CalendarSync:
             geo=geo,
         )
         logger.debug("Calendar push (update, uid=%s):\n%s", entry.caldav_uid, ical_text)
+        venue_name = next(
+            (v.name for v in self._store.list_venues() if v.id == entry.venue_id), None
+        )
         try:
             self._client.update_event(
                 entry.caldav_uid,
@@ -629,6 +648,7 @@ class CalendarSync:
                     for name, prop in WEB_PROPERTIES.items()
                     if not getattr(entry, name)
                 },
+                cleared_place=self._store.cleared_venue_fields(venue_name) if venue_name else set(),
             )
         except NotFoundError:
             # The calendar no longer has this UID - wiped or rebuilt

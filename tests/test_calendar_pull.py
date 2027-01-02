@@ -1083,3 +1083,27 @@ def test_detect_candidates_offers_each_detail_that_differs(store: Store) -> None
         FieldDiff("rated", None, "PG-13"),
         FieldDiff("budget", None, 5),
     ]
+
+
+@pytest.mark.parametrize(
+    ("prop", "name", "value"),
+    [
+        ("X-BUDGET", "budget", "165000000.0"),
+        ("X-BUDGET", "budget", "165\\,000"),
+        ("X-BUDGET", "budget", " "),
+        ("X-BUDGET", "budget", "99999999999999999999"),
+        ("X-POPULARITY", "popularity", "n/a"),
+        ("X-POPULARITY", "popularity", "nan"),
+        ("X-POPULARITY", "popularity", "inf"),
+    ],
+)
+def test_parse_event_leaves_out_a_number_it_cant_read(prop: str, name: str, value: str) -> None:
+    ical_text = _event("uid", "Dune", date(2026, 1, 1)).replace(
+        "END:VEVENT", f"{prop}:{value}\r\nX-RATED:PG\r\nEND:VEVENT"
+    )
+
+    details = parse_event(ical_text).details
+
+    # Absent, not None: nothing is offered in place of the stored number.
+    assert name not in details
+    assert details["rated"] == "PG"
