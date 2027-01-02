@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.41.4](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.41.3...movie-planner-v1.41.4) (2027-01-02)
+
+
+### Bug Fixes
+
+* reject a long non-booking mail quickly ([#686](https://github.com/alrayyes/movie-planner/issues/686)) ([dfcf3ce](https://github.com/alrayyes/movie-planner/commit/dfcf3cee4f6c15daef3abcff439923f78e09aff5)), refs [#682](https://github.com/alrayyes/movie-planner/issues/682)
+
 ## [1.41.3](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.41.2...movie-planner-v1.41.3) (2027-01-02)
 
 
