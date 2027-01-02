@@ -6,16 +6,22 @@ design.md's "Same repo, new module" decision).
 """
 
 import email
+import email.errors
+import email.message
 import email.policy
 import email.utils
+import logging
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from html import unescape
+from pathlib import Path
 from typing import Protocol
 
 from movie_planner.errors import MoviePlannerError
+
+logger = logging.getLogger(__name__)
 
 
 class MailFetchError(MoviePlannerError):
@@ -78,6 +84,22 @@ def sent_at(date_header: object) -> datetime | None:
     return sent if sent.tzinfo else sent.replace(tzinfo=UTC)
 
 
+def skip_unreadable(path: Path, error: Exception) -> None:
+    """Says that a mail source passed over a message, and why."""
+    logger.warning("Skipped an unreadable message in %s: %s", path, error)
+
+
+def message_text(message: email.message.Message, path: Path) -> str | None:
+    """The message as RFC822 text, or None, having said so, when a header
+    is too broken to write back out.
+    """
+    try:
+        return message.as_string()
+    except email.errors.MessageError as e:
+        skip_unreadable(path, e)
+        return None
+
+
 def sender_domain(from_address: str) -> str | None:
     """The lowercased domain of an RFC822 From header's address, or
     None when it doesn't look like one - e.g. "Pathé Nederland
@@ -113,7 +135,10 @@ def extract_envelope(raw: str) -> MailEnvelope:
     if parsed_date is None:
         raise MailFetchError("email has an unparseable Date header")
 
-    body = _extract_body(msg)
+    try:
+        body = _extract_body(msg)
+    except LookupError as e:
+        raise MailFetchError(f"email body can't be decoded: {e}") from e
     return MailEnvelope(
         from_address=str(msg.get("From", "")),
         subject=str(msg.get("Subject", "")),

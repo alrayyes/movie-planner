@@ -277,3 +277,37 @@ def test_fetch_keeps_messages_whose_non_ascii_ids_differ(tmp_path: Path) -> None
     path.write_bytes((message.replace("XX", "\u00e9") + message.replace("XX", "\u00e8")).encode())
 
     assert len(list(MboxMailClient(path).fetch(["example-chain.com"]))) == 2
+
+
+def _mbox_message(*, separator: str = "sender", message_id: str, body: str) -> str:
+    return (
+        f"From {separator} Mon Jul  6 08:00:00 2026\n"
+        "From: noreply@example-chain.com\n"
+        "Date: Mon, 06 Jul 2026 08:00:00 +0200\n"
+        f"Message-ID: {message_id}\n"
+        "\n"
+        f"{body}\n\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "unreadable",
+    [
+        _mbox_message(message_id="<a\x0cb@example-chain.com>", body="bad"),
+        _mbox_message(separator="s\u00e9nder", message_id="<a@example-chain.com>", body="bad"),
+    ],
+    ids=["control-character-id", "non-ascii-separator"],
+)
+def test_fetch_skips_and_names_a_message_it_cannot_read(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, unreadable: str
+) -> None:
+    path = tmp_path / "mbox"
+    good = _mbox_message(message_id="<good@example-chain.com>", body="good")
+    path.write_bytes((unreadable + good).encode())
+
+    raw_messages = list(MboxMailClient(path).fetch(["example-chain.com"]))
+
+    assert [extract_envelope(raw).body.strip() for raw in raw_messages] == ["good"]
+    assert caplog.messages[0].startswith(f"Skipped an unreadable message in {path}: ")
+    assert len(caplog.messages) == 1
+    assert not caplog.messages[0].endswith(": None")

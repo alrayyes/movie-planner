@@ -819,3 +819,34 @@ def test_a_missing_required_value_exits_one() -> None:
         _required(None, prompt="Host", flag="--imap-host", interactive=False)
 
     assert exit_info.value.exit_code == 1
+
+
+def test_fetch_names_a_message_it_cannot_decode_and_imports_the_rest(tmp_path: Path) -> None:
+    mbox_path = tmp_path / "mbox"
+    message = (
+        "From sender Mon Jul  6 08:00:00 2026\n"
+        "From: noreply@service.pathe.nl\n"
+        "Date: Mon, 06 Jul 2026 08:00:00 +0200\n"
+        "Subject: {subject}\n"
+        'Content-Type: text/plain; charset="{charset}"\n'
+        "\n"
+        "body\n\n"
+    )
+    mbox_path.write_text(
+        message.format(subject="Broken", charset="nope")
+        + message.format(subject="Fine", charset="utf-8")
+    )
+    config_path = tmp_path / "config.toml"
+    runner.invoke(
+        app,
+        ["init", "--config", str(config_path), "--source", "mbox", "--mbox-path", str(mbox_path)],
+    )
+
+    result = runner.invoke(app, ["fetch", "--config", str(config_path), "--envelopes-only"])
+
+    assert result.exit_code == 0, result.output
+    assert [json.loads(line)["subject"] for line in result.stdout.splitlines()] == ["Fine"]
+    assert result.stderr.startswith(
+        "Skipped an unreadable message (Mon, 06 Jul 2026 08:00:00 +0200, "
+        "noreply@service.pathe.nl): email body can't be decoded: "
+    )

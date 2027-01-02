@@ -10,7 +10,12 @@ from collections.abc import Iterable, Sequence
 from datetime import datetime
 from pathlib import Path
 
-from movie_planner.mail_import.envelope import MailFetchError, sender_domain, sent_at
+from movie_planner.mail_import.envelope import (
+    MailFetchError,
+    message_text,
+    sender_domain,
+    sent_at,
+)
 
 # mutmut leaves these alone: header names ignore case, so it would only
 # report changes no test can see.
@@ -56,6 +61,9 @@ class MaildirMailClient:
                 if until is not None and message_date >= until:
                     continue
 
-                yield message.as_string()
+                text = message_text(message, self._path)
+                if text is None:
+                    continue
+                yield text
         except OSError as e:
             raise MailFetchError(f"could not read Maildir directory {self._path}: {e}") from e

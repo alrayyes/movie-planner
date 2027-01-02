@@ -219,3 +219,17 @@ def test_fetch_reads_a_date_with_no_zone_as_utc(
 def test_fetch_a_maildir_without_its_subdirectories_names_it(tmp_path: Path) -> None:
     with pytest.raises(MailFetchError, match=str(tmp_path)):
         list(MaildirMailClient(tmp_path).fetch(["example-chain.com"]))
+
+
+def test_fetch_skips_and_names_a_message_it_cannot_read(
+    write_maildir: Callable[..., Path], caplog: pytest.LogCaptureFixture
+) -> None:
+    good = _message(date="Mon, 06 Jul 2026 08:00:00 +0200", subject="Good")
+    path = write_maildir(good, "Message-ID: <a\x0cb@example-chain.com>\n" + good)
+
+    raw_messages = list(MaildirMailClient(path).fetch(["example-chain.com"]))
+
+    assert [extract_envelope(raw).subject for raw in raw_messages] == ["Good"]
+    assert caplog.messages[0].startswith(f"Skipped an unreadable message in {path}: ")
+    assert len(caplog.messages) == 1
+    assert not caplog.messages[0].endswith(": None")

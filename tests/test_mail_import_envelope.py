@@ -273,3 +273,16 @@ def test_extract_envelope_reads_a_date_with_no_zone_as_utc() -> None:
     raw = "From: a@example-chain.com\nDate: Mon, 06 Jul 2026 08:00:00 -0000\n\nbody\n"
 
     assert extract_envelope(raw).date == datetime(2026, 7, 6, 8, 0, tzinfo=UTC)
+
+
+def test_extract_envelope_rejects_a_charset_it_does_not_know() -> None:
+    raw = (
+        "From: a@example-chain.com\n"
+        "Date: Mon, 06 Jul 2026 08:00:00 +0200\n"
+        'Content-Type: text/plain; charset="nope"\n'
+        "\n"
+        "body\n"
+    )
+
+    with pytest.raises(MailFetchError, match="^email body can't be decoded: "):
+        extract_envelope(raw)
