@@ -18,6 +18,9 @@ from movie_planner.mail_import.envelope import html_to_text
 _HEADER_RE = re.compile(
     r"^(From|To|Subject|Date|MIME-Version|Content-Type|Message-ID):", re.MULTILINE
 )
+# A pattern that opens with "anything on this line" is anchored to a line
+# start: unanchored, a search retries it at every character, which takes
+# seconds on a long mail that isn't a booking.
 _TITLE_RE = re.compile(r"\n([^\n]+)\n=+\n")
 _DATETIME_RE = re.compile(
     r"\b\w+day (\d{2}/\d{2}/\d{2}), (\d{2}:\d{2}) Expected to end at (\d{2}:\d{2})"
@@ -31,13 +34,13 @@ _BOOKING_REF_RE = re.compile(r"Booking number\s*\n+\s*(N°\S+|(?!N°)[A-Z0-9]+(?
 # (movie-planner#158) - a completely different template from the
 # plain-text one above, tried only when that one doesn't match.
 _HTML_BOOKING_RE = re.compile(
-    r"\w+day\s+(?P<date>\d{1,2}\s+\w+\s+\d{4})\s+at\s+(?P<start>\d{2}:\d{2})\s+"
+    r"\b\w+day\s+(?P<date>\d{1,2}\s+\w+\s+\d{4})\s+at\s+(?P<start>\d{2}:\d{2})\s+"
     r"Expected end time:\s*(?P<end>\d{2}:\d{2})\n"
     r"(?P<title>[^\n]+)\n"
     r"(?P<cinema>[^\n]+)"
 )
 _HTML_BOOKING_REF_RE = re.compile(r"reservation no\.([^\s.]+)\.")
-_HTML_LANGUAGE_AUDITORIUM_RE = re.compile(r"([^\n]*)\n[–-]\s*(Auditorium[^\n]+)")
+_HTML_LANGUAGE_AUDITORIUM_RE = re.compile(r"^([^\n]*)\n[–-]\s*(Auditorium[^\n]+)", re.MULTILINE)
 
 # A third real Pathé template (movie-planner#171) - structurally like
 # the old plain-text template above (title before the date/time,
@@ -306,9 +309,10 @@ def _require_year(received_date: date | None) -> int:
 # "<weekday>dag <day> <month>, <HH:MM>", then the cinema name - all on
 # their own lines, no end time.
 _MOBIEL_HEADER_RE = re.compile(
-    r"(?P<title>[^\n]+)\n"
+    r"^(?P<title>[^\n]+)\n"
     r"\w+dag (?P<day>\d{1,2}) (?P<month>[a-zA-Z]+), (?P<start>\d{2}:\d{2})\n"
-    r"(?P<cinema>[^\n]+)"
+    r"(?P<cinema>[^\n]+)",
+    re.MULTILINE,
 )
 _MOBIEL_REF_RE = re.compile(r"Referentie:\s*(\S+)")
 _MOBIEL_SCREENING_RE = re.compile(r"^(Zaal[^\n]*)\n([^\n]+)$", re.MULTILINE)
@@ -348,10 +352,11 @@ def _parse_mobiel_shape(body: str, received_date: date | None) -> PatheBooking |
 # "<cinema>, <city>: Zaal <N>" on one line, then the seat line - no end
 # time here either.
 _TICKETBEVESTIGING_HEADER_RE = re.compile(
-    r"(?P<title>[^\n]+)\n"
+    r"^(?P<title>[^\n]+)\n"
     r"\w+dag (?P<day>\d{1,2}) (?P<month>[a-zA-Z]+) om (?P<start>\d{2}:\d{2})\n"
     r"(?P<cinema>[^\n]+?):\s*(?P<auditorium>Zaal[^\n]*)\n"
-    r"(?P<seat>[^\n]+)"
+    r"(?P<seat>[^\n]+)",
+    re.MULTILINE,
 )
 _TICKETBEVESTIGING_REF_RE = re.compile(r"Referentie:\s*(\S+)")
 
@@ -385,11 +390,12 @@ def _parse_ticketbevestiging_shape(body: str, received_date: date | None) -> Pat
 # then "Zaal <N>" and the seat line further down - the only one of the
 # three that does carry an end time.
 _RESERVERING_HEADER_RE = re.compile(
-    r"(?P<title>[^\n]+)\n"
+    r"^(?P<title>[^\n]+)\n"
     r"(?:\([^\n]*\)\n)?"
     r"\w+dag (?P<day>\d{1,2}) (?P<month>[a-zA-Z]+) om (?P<start>\d{2}:\d{2})"
     r"(?: tot (?P<end>\d{2}:\d{2}))?\n"
-    r"(?P<cinema>[^\n]+)"
+    r"(?P<cinema>[^\n]+)",
+    re.MULTILINE,
 )
 _RESERVERING_REF_RE = re.compile(r"Referentie:\s*(\S+)")
 _RESERVERING_SCREENING_RE = re.compile(r"^(Zaal[^\n]*)\n([^\n]+)$", re.MULTILINE)
