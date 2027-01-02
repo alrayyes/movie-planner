@@ -1958,3 +1958,73 @@ def test_update_changes_the_event_not_an_override_of_one_occurrence() -> None:
 
     assert "SUMMARY:Override" in data
     assert "SUMMARY:Old" not in data
+
+
+# --- #699: a venue the CLI knows nothing about keeps its address ---
+
+_LOCATION_BLOCK = {
+    "LOCATION": "Rex\\, Springfield\\, Nowhere",
+    "GEO": "1.000000;2.000000",
+    "X-CITY": "Springfield",
+    "X-COUNTRY": "Nowhere",
+    "X-STREET-ADDRESS": "Main Street 1",
+    "X-POSTAL-CODE": "1234",
+}
+
+
+def _at_rex(store: Store, calendar: FakeCalendar) -> Entry:
+    medium = store.add_medium("cinema", is_physical_place=True)
+    entry = store.create_entry(title="Dune", date=date(2026, 1, 1), medium_id=medium.id)
+    entry = store.update_entry(entry.id, caldav_uid="uid")
+    calendar.add_event(
+        "\r\n".join(
+            [
+                "BEGIN:VCALENDAR",
+                "BEGIN:VEVENT",
+                "UID:uid",
+                "SUMMARY:Dune",
+                "DTSTART;VALUE=DATE:20260101",
+                *(f"{name}:{value}" for name, value in _LOCATION_BLOCK.items()),
+                "END:VEVENT",
+                "END:VCALENDAR",
+            ]
+        )
+    )
+    return entry
+
+
+def _pushed(calendar: FakeCalendar) -> icalendar.Event:
+    (event,) = calendar.events()
+    return _parse(event.data)
+
+
+@pytest.mark.parametrize("venue", ["Rex", "Rex, Springfield, Nowhere"])
+def test_push_update_keeps_the_address_of_a_venue_it_has_none_for(store: Store, venue: str) -> None:
+    calendar = FakeCalendar()
+    entry = _at_rex(store, calendar)
+
+    CalendarSync(store, CalendarClient(calendar)).push_update(entry, venue=venue)
+
+    event = _pushed(calendar)
+    assert event["location"] == "Rex, Springfield, Nowhere"
+    assert event["geo"].to_ical() == "1.0;2.0"
+    assert [str(event[name]) for name in list(_LOCATION_BLOCK)[2:]] == [
+        "Springfield",
+        "Nowhere",
+        "Main Street 1",
+        "1234",
+    ]
+
+
+@pytest.mark.parametrize("venue", ["Roxy", "Re", None])
+def test_push_update_drops_the_old_address_when_the_venue_changes(
+    store: Store, venue: str | None
+) -> None:
+    calendar = FakeCalendar()
+    entry = _at_rex(store, calendar)
+
+    CalendarSync(store, CalendarClient(calendar)).push_update(entry, venue=venue)
+
+    event = _pushed(calendar)
+    assert str(event.get("location")) == str(venue)
+    assert not [name for name in list(_LOCATION_BLOCK)[1:] if name in event]

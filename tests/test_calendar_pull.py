@@ -1,5 +1,6 @@
 import time as time_module
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from datetime import date, time
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,13 @@ from movie_planner.calendar_pull import (
     detect_candidates,
     parse_event,
 )
-from movie_planner.calendar_sync import build_vevent, escape_text, unescape_text
+from movie_planner.calendar_sync import (
+    _extra_values,
+    _set_only,
+    build_vevent,
+    escape_text,
+    unescape_text,
+)
 from movie_planner.store import Entry, Store
 
 # --- #391: a viewing's time is the wall-clock time the viewer logged ---
@@ -1017,4 +1024,62 @@ def test_detect_candidates_links_each_title_on_its_own(store: Store) -> None:
     assert [(c.entry.title, c.uid) for c in candidates if isinstance(c, LinkCandidate)] == [
         ("Dune", "new-dune"),
         ("Arrival", "new-arrival"),
+    ]
+
+
+# --- #699: pull reads every detail the CLI writes ---
+
+_DETAILS: dict[str, Any] = {
+    "rated": "PG-13",
+    "runtime": "155 min",
+    "language": "English, French",
+    "country": "United States",
+    "metascore": "74",
+    "imdb_votes": "900,000",
+    "dvd": "26 Oct 2021",
+    "box_office": "$108,000,000",
+    "production": "Legendary",
+    "website": "https://example.com/dune",
+    "trailer_url": "https://example.com/trailer",
+    "collection": "Dune Collection",
+    "certification": "12",
+    "keywords": "desert, spice",
+    "budget": 165000000,
+    "popularity": 61.5,
+}
+
+
+def test_parse_event_reads_back_every_detail_a_push_writes(store: Store) -> None:
+    entry = replace(_logged(store, "uid"), **_DETAILS)
+    ical = build_vevent(
+        uid="uid",
+        title=entry.title,
+        entry_date=entry.date,
+        start_time=None,
+        end_time=None,
+        venue=None,
+        extra_properties=_set_only(_extra_values(entry)),
+    )
+
+    assert parse_event(ical).details == _DETAILS
+
+
+def test_detect_candidates_offers_each_detail_that_differs(store: Store) -> None:
+    _logged(store, "uid")
+    ical = build_vevent(
+        uid="uid",
+        title="Dune",
+        entry_date=date(2026, 1, 1),
+        start_time=None,
+        end_time=None,
+        venue=None,
+        extra_properties={"X-RATED": "PG-13", "X-BUDGET": "5"},
+    )
+
+    (candidate,) = detect_candidates(store, [ical])
+
+    assert isinstance(candidate, ChangedCandidate)
+    assert candidate.diffs == [
+        FieldDiff("rated", None, "PG-13"),
+        FieldDiff("budget", None, 5),
     ]

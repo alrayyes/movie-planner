@@ -265,6 +265,24 @@ def _changes(event: icalendar.Component, replacement: icalendar.Component, name:
     return _values(event, name) != _values(replacement, name)
 
 
+# Where a viewing was, as build_vevent writes it for a venue with a known address.
+_PLACE_PROPERTIES = frozenset(
+    {"LOCATION", "GEO", "X-CITY", "X-COUNTRY", "X-STREET-ADDRESS", "X-POSTAL-CODE"}
+)
+
+
+def _knows_more_about_the_place(
+    event: icalendar.Component, replacement: icalendar.Component
+) -> bool:
+    """True when the push names the event's own venue and has no address for it,
+    so writing the CLI's version would only lose what the event holds.
+    """
+    if "X-CITY" in replacement or "LOCATION" not in event or "LOCATION" not in replacement:
+        return False
+    held, pushed = str(event["LOCATION"]), str(replacement["LOCATION"])
+    return held == pushed or ("X-CITY" in event and held.startswith(f"{pushed}, "))
+
+
 def _merge(
     existing: str,
     new: str,
@@ -281,6 +299,8 @@ def _merge(
     event = next((e for e in events if "RECURRENCE-ID" not in e), events[0])
     replacement = icalendar.Calendar.from_ical(new).walk("VEVENT")[0]
     owned = owned | _STANDARD_PROPERTIES
+    if _knows_more_about_the_place(event, replacement):
+        owned -= _PLACE_PROPERTIES
     _warn_about_cleared_web_values(event, str(replacement["SUMMARY"]), web_values)
     saved_by_web = _saved_by_web(event)
     # Read before the web app's copies are overwritten.
