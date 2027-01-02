@@ -109,10 +109,9 @@ def extract_envelope(raw: str) -> MailEnvelope:
     date_header = msg.get("Date")
     if date_header is None:
         raise MailFetchError("email has no Date header")
-    try:
-        parsed_date = email.utils.parsedate_to_datetime(str(date_header))
-    except (TypeError, ValueError) as e:
-        raise MailFetchError(f"email has an unparseable Date header: {e}") from e
+    parsed_date = sent_at(date_header)
+    if parsed_date is None:
+        raise MailFetchError("email has an unparseable Date header")
 
     body = _extract_body(msg)
     return MailEnvelope(

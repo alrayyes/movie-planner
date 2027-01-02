@@ -262,3 +262,18 @@ def test_fetch_reads_a_date_with_no_zone_as_utc(tmp_path: Path) -> None:
     since = datetime(2026, 7, 6, tzinfo=UTC)
 
     assert len(list(MboxMailClient(path).fetch(["example-chain.com"], since=since))) == 1
+
+
+def test_fetch_keeps_messages_whose_non_ascii_ids_differ(tmp_path: Path) -> None:
+    path = tmp_path / "mbox"
+    message = (
+        "From sender Mon Jul  6 08:00:00 2026\n"
+        "From: noreply@example-chain.com\n"
+        "Date: Mon, 06 Jul 2026 08:00:00 +0200\n"
+        "Message-ID: <ID@example-chain.com>\n"
+        "\n"
+        "body\n\n"
+    )
+    path.write_bytes((message.replace("ID", "\u00e9") + message.replace("ID", "\u00e8")).encode())
+
+    assert len(list(MboxMailClient(path).fetch(["example-chain.com"]))) == 2
