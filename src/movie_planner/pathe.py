@@ -25,7 +25,8 @@ _TITLE_RE = re.compile(r"\n([^\n]+)\n=+\n")
 _DATETIME_RE = re.compile(
     r"\b\w+day (\d{2}/\d{2}/\d{2}), (\d{2}:\d{2}) Expected to end at (\d{2}:\d{2})"
 )
-_CINEMA_RE = re.compile(r"^(Pathé [^\n]+)$", re.MULTILINE)
+# Pathé's Tuschinski prints its own name, with no "Pathé" in front.
+_CINEMA_RE = re.compile(r"^(Pathé [^\n]+|Koninklijk Theater Tuschinski)$", re.MULTILINE)
 _AUDITORIUM_RE = re.compile(r"^(Auditorium[^\n]*)$", re.MULTILINE)
 _BOOKING_REF_RE = re.compile(r"Booking number\s*\n+\s*(N°\S+|(?!N°)[A-Z0-9]+(?![\w-]))")
 
@@ -149,7 +150,7 @@ def _extract_body(raw: str) -> str:
 # "Rij:? <N> Stoel:? <N>" (Dutch), regardless of what else differs
 # between them.
 _ROW_SEAT_RE = re.compile(
-    r"Row\s*(?P<row>\d+)\s*Seat\s*(?P<seat>\d+)"
+    r"Row\s*(?P<row>[A-Z]?\d+)\s*Seat\s*(?P<seat>\d+)"
     r"|Rij:?\s*(?P<row_nl>\d+)\s*Stoel:?\s*(?P<seat_nl>\d+)",
     re.IGNORECASE,
 )

@@ -85,7 +85,12 @@ _PATHE = {"chain": "Pathé", "city": "Amsterdam", "country": "Netherlands"}
 # before the parser fix landed; no future parse will ever produce this
 # exact string again, since the parser itself is already fixed.
 _add(
-    ["Tuschinski", "Pathé Tuschinski", "Pathé Tuschinski, Amsterdam"],
+    [
+        "Tuschinski",
+        "Pathé Tuschinski",
+        "Pathé Tuschinski, Amsterdam",
+        "Koninklijk Theater Tuschinski",
+    ],
     **_PATHE,
     coordinates=(52.3665062, 4.8947073),
     street_address="Reguliersbreestraat 26-34",
