@@ -231,10 +231,10 @@ added, in which case nothing is deleted.
 
 An updated event takes the store's values, so a director, seat or time the
 store lacks comes off it. Notes and other things only the web app writes
-stay, as do other apps' properties. The calendar is copied to an `.ics` file
-next to the database first and its path is printed, to look things up in:
-there's no command that restores it. An empty store is refused. No OMDb or
-TMDb request is made.
+stay, as do other apps' properties. The calendar is copied to a file ending
+`.ics` next to the database first and its path is printed, to look things up
+in: there's no command that restores it. An empty store is refused. No OMDb
+or TMDb request is made.
 
 ## `export`
 
