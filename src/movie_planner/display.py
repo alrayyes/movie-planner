@@ -52,12 +52,12 @@ def render_poster(image_bytes: bytes, protocol: TerminalImageProtocol) -> str | 
 
 
 def _render_iterm2(image_bytes: bytes) -> str:
-    encoded = base64.b64encode(image_bytes).decode("ascii")
+    encoded = base64.b64encode(image_bytes).decode()
     return f"\033]1337;File=inline=1;size={len(image_bytes)}:{encoded}\a"
 
 
 def _render_kitty(image_bytes: bytes) -> str:
-    encoded = base64.b64encode(image_bytes).decode("ascii")
+    encoded = base64.b64encode(image_bytes).decode()
     chunks = [encoded[i : i + _KITTY_CHUNK_SIZE] for i in range(0, len(encoded), _KITTY_CHUNK_SIZE)]
     parts = []
     for i, chunk in enumerate(chunks):
