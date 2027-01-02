@@ -173,3 +173,27 @@ def test_fetch_skips_a_message_before_since_but_still_yields_later_ones(
 
     assert len(raw_messages) == 1
     assert extract_envelope(raw_messages[0]).subject == "In range"
+
+
+def test_fetch_skips_a_message_past_until_but_still_yields_later_ones(
+    write_maildir: Callable[..., Path],
+) -> None:
+    path = write_maildir(
+        _message(date="Sat, 04 Jul 2026 19:00:00 +0200", subject="In range"),
+        _message(date="Mon, 06 Jul 2026 08:00:00 +0200", subject="Too late"),
+    )
+
+    raw_messages = list(
+        MaildirMailClient(path).fetch(["example-chain.com"], until=datetime(2026, 7, 5, tzinfo=UTC))
+    )
+
+    assert [extract_envelope(raw).subject for raw in raw_messages] == ["In range"]
+
+
+def test_fetch_skips_another_senders_message_but_still_yields_later_ones(
+    write_maildir: Callable[..., Path],
+) -> None:
+    wanted = _message(date="Mon, 06 Jul 2026 08:00:00 +0200", subject="Wanted")
+    path = write_maildir(wanted, wanted.replace("noreply@example-chain.com", "a@elsewhere.example"))
+
+    assert len(list(MaildirMailClient(path).fetch(["example-chain.com"]))) == 1
