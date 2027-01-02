@@ -334,3 +334,16 @@ def test_fetch_reads_a_good_copy_of_a_message_whose_first_copy_is_unreadable(
     client = MboxMailClient(broken, extra_paths=[good])
 
     assert len(list(client.fetch(["example-chain.com"]))) == 1
+
+
+@pytest.mark.parametrize("empty", ["", "   "])
+def test_fetch_keeps_both_messages_with_an_empty_message_id(tmp_path: Path, empty: str) -> None:
+    path = _write_mbox(
+        tmp_path,
+        _mbox_message(message_id=empty, body="first"),
+        _mbox_message(message_id=empty, body="second"),
+    )
+
+    raw = list(MboxMailClient(path).fetch(["example-chain.com"]))
+
+    assert len(raw) == 2
