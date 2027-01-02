@@ -646,3 +646,10 @@ def test_parses_a_ticket_whose_booking_number_has_no_prefix() -> None:
     assert booking.booking_ref == "AB12C34"
     assert booking.title == "Example Film"
     assert booking.room_type == "IMAX"
+
+
+@pytest.mark.parametrize("ref", ["N°abc123", "N°ABC-123"])
+def test_keeps_the_whole_of_a_prefixed_booking_number(ref: str) -> None:
+    body = PATHE_EMAIL_PLAIN.replace(PATHE_BOOKING_REF, ref)
+
+    assert parse_pathe_email(body).booking_ref == ref

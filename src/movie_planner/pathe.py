@@ -24,7 +24,7 @@ _DATETIME_RE = re.compile(
 )
 _CINEMA_RE = re.compile(r"^(Pathé [^\n]+)$", re.MULTILINE)
 _AUDITORIUM_RE = re.compile(r"^(Auditorium[^\n]*)$", re.MULTILINE)
-_BOOKING_REF_RE = re.compile(r"Booking number\s*\n+\s*((?:N°)?[A-Z0-9]+)\b")
+_BOOKING_REF_RE = re.compile(r"Booking number\s*\n+\s*(N°\S+|(?!N°)[A-Z0-9]+(?![\w-]))")
 
 # The shape movie_planner.mail_import.envelope's own HTML-to-text
 # fallback produces for a real, HTML-only Pathé confirmation
@@ -429,13 +429,13 @@ def _parse_reservering_shape(body: str, received_date: date | None) -> PatheBook
 # brackets), a dated line that now carries the year, cinema, auditorium.
 # The booking code sits on its own line above the "Tickets" heading.
 _DATED_HEADER_RE = re.compile(
-    r"(?P<title>[^\n]+?)(?: \((?:dolby|imax|4dx)\))?\n"
+    r"^(?P<title>[^\n]+?)(?: \((?:dolby|imax|4dx)\))?\n"
     r"\w+dag (?P<day>\d{1,2}) (?P<month>[a-zA-Z]+) (?P<year>\d{4})"
     r" om (?P<start>\d{2}:\d{2}) tot (?P<end>\d{2}:\d{2})\n"
     r"(?P<cinema>[^\n]+)\n"
     r"(?P<auditorium>Zaal[^\n]*)\n"
     r"(?P<seat>[^\n]+)",
-    re.IGNORECASE,
+    re.IGNORECASE | re.MULTILINE,
 )
 _DATED_REF_RE = re.compile(r"^([A-Z0-9]{5,10})\nTickets\n", re.MULTILINE)
 
