@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.43.1](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.43.0...movie-planner-v1.43.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* skip deeply nested mail instead of crashing ([#712](https://github.com/alrayyes/movie-planner/issues/712)) ([40fb636](https://github.com/alrayyes/movie-planner/commit/40fb636f538d4edce9b0865366cbbbf920b36646))
+
 ## [1.43.0](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.42.1...movie-planner-v1.43.0) (2027-01-02)
 
 
