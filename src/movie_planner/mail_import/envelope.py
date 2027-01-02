@@ -11,7 +11,7 @@ import email.utils
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from html import unescape
 from typing import Protocol
 
@@ -65,6 +65,19 @@ _HEADER_RE = re.compile(
 )
 
 
+def sent_at(date_header: object) -> datetime | None:
+    """When a Date header says a message was sent, or None when it says
+    nothing readable. One that names no zone (`-0000`) is read as UTC.
+    """
+    if date_header is None:
+        return None
+    try:
+        sent = email.utils.parsedate_to_datetime(str(date_header))
+    except ValueError:
+        return None
+    return sent if sent.tzinfo else sent.replace(tzinfo=UTC)
+
+
 def sender_domain(from_address: str) -> str | None:
     """The lowercased domain of an RFC822 From header's address, or
     None when it doesn't look like one - e.g. "Pathé Nederland
@@ -96,10 +109,9 @@ def extract_envelope(raw: str) -> MailEnvelope:
     date_header = msg.get("Date")
     if date_header is None:
         raise MailFetchError("email has no Date header")
-    try:
-        parsed_date = email.utils.parsedate_to_datetime(str(date_header))
-    except (TypeError, ValueError) as e:
-        raise MailFetchError(f"email has an unparseable Date header: {e}") from e
+    parsed_date = sent_at(date_header)
+    if parsed_date is None:
+        raise MailFetchError("email has an unparseable Date header")
 
     body = _extract_body(msg)
     return MailEnvelope(

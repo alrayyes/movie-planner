@@ -233,3 +233,47 @@ def test_fetch_skips_a_message_past_until_but_still_yields_earlier_ones(tmp_path
 
     assert len(raw_messages) == 1
     assert extract_envelope(raw_messages[0]).subject == "In range"
+
+
+def test_fetch_deduplicates_a_non_ascii_message_id(tmp_path: Path) -> None:
+    path = tmp_path / "mbox"
+    message = (
+        "From sender Mon Jul  6 08:00:00 2026\n"
+        "From: noreply@example-chain.com\n"
+        "Date: Mon, 06 Jul 2026 08:00:00 +0200\n"
+        "Message-ID: <caf\u00e9@example-chain.com>\n"
+        "\n"
+        "body\n\n"
+    )
+    path.write_bytes((message * 2).encode())
+
+    assert len(list(MboxMailClient(path).fetch(["example-chain.com"]))) == 1
+
+
+def test_fetch_reads_a_date_with_no_zone_as_utc(tmp_path: Path) -> None:
+    path = tmp_path / "mbox"
+    path.write_text(
+        "From sender Mon Jul  6 08:00:00 2026\n"
+        "From: noreply@example-chain.com\n"
+        "Date: Mon, 06 Jul 2026 08:00:00 -0000\n"
+        "\n"
+        "body\n"
+    )
+    since = datetime(2026, 7, 6, tzinfo=UTC)
+
+    assert len(list(MboxMailClient(path).fetch(["example-chain.com"], since=since))) == 1
+
+
+def test_fetch_keeps_messages_whose_non_ascii_ids_differ(tmp_path: Path) -> None:
+    path = tmp_path / "mbox"
+    message = (
+        "From sender Mon Jul  6 08:00:00 2026\n"
+        "From: noreply@example-chain.com\n"
+        "Date: Mon, 06 Jul 2026 08:00:00 +0200\n"
+        "Message-ID: <XX@example-chain.com>\n"
+        "\n"
+        "body\n\n"
+    )
+    path.write_bytes((message.replace("XX", "\u00e9") + message.replace("XX", "\u00e8")).encode())
+
+    assert len(list(MboxMailClient(path).fetch(["example-chain.com"]))) == 2

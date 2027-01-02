@@ -197,3 +197,25 @@ def test_fetch_skips_another_senders_message_but_still_yields_later_ones(
     path = write_maildir(wanted, wanted.replace("noreply@example-chain.com", "a@elsewhere.example"))
 
     assert len(list(MaildirMailClient(path).fetch(["example-chain.com"]))) == 1
+
+
+@pytest.mark.parametrize("zone", [" -0000", ""])
+def test_fetch_reads_a_date_with_no_zone_as_utc(
+    write_maildir: Callable[..., Path], zone: str
+) -> None:
+    path = write_maildir(_message(date=f"Mon, 06 Jul 2026 08:00:00{zone}", subject="Zoneless"))
+
+    raw_messages = list(
+        MaildirMailClient(path).fetch(
+            ["example-chain.com"],
+            since=datetime(2026, 7, 6, 8, 0, tzinfo=UTC),
+            until=datetime(2026, 7, 6, 8, 1, tzinfo=UTC),
+        )
+    )
+
+    assert len(raw_messages) == 1
+
+
+def test_fetch_a_maildir_without_its_subdirectories_names_it(tmp_path: Path) -> None:
+    with pytest.raises(MailFetchError, match=str(tmp_path)):
+        list(MaildirMailClient(tmp_path).fetch(["example-chain.com"]))
