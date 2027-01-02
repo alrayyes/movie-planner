@@ -15,6 +15,7 @@ from movie_planner.mail_import.envelope import (
     message_text,
     sender_domain,
     sent_at,
+    skip_unreadable,
 )
 
 # mutmut leaves these alone: header names ignore case, so it would only
@@ -48,7 +49,18 @@ class MaildirMailClient:
 
         # A message is only read as the loop reaches it.
         try:
-            for message in box:
+            for key in box.iterkeys():
+                # Reading parses the whole message, as in MboxMailClient.
+                try:
+                    message = box[key]
+                except OSError:
+                    raise
+                except KeyError:
+                    # Moved or deleted since the listing.
+                    continue
+                except Exception as e:  # noqa: BLE001 - one message mustn't end the run
+                    skip_unreadable(f"{key} in {self._path}", e)
+                    continue
                 domain = sender_domain(str(message[_FROM]))  # pragma: no mutate
                 if domain not in wanted:
                     continue

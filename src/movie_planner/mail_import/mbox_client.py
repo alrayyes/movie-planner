@@ -66,10 +66,14 @@ class MboxMailClient:
 
         try:
             for number, key in enumerate(box.iterkeys(), start=1):
-                # Reading decodes the "From " separator line as ASCII.
+                # Reading parses the whole message, and broken mail raises
+                # whatever the stdlib trips over: a separator line that isn't
+                # ASCII, or parts nested past the recursion limit.
                 try:
                     message = box[key]
-                except UnicodeDecodeError as e:
+                except OSError:
+                    raise
+                except Exception as e:  # noqa: BLE001 - one message mustn't end the run
                     skip_unreadable(f"message {number} in {path}", e)
                     continue
 
