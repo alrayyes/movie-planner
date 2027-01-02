@@ -338,10 +338,12 @@ Notes, synopsis, awards, release date, ratings and Letterboxd are only
 in `DESCRIPTION` when the CLI creates an event. The web app copies them
 to its own `X-*` properties (`X-NOTES`, `X-SYNOPSIS` and so on) and
 shows those first. So a push also writes the stored value over each of
-those properties the event already has. It doesn't add them, and it
-leaves one alone when the CLI holds no value, since the web app looks
-some up itself. Clearing a value in the CLI therefore doesn't clear the
-web app's copy. A push replaces a copy that differs and prints the old
+those properties the event already has. It doesn't add them. When the
+CLI holds no value, a push removes a copy only if the CLI once held
+exactly that, or its first line. Any other copy stays, since the web app
+looks some values up itself and you can type new ones there. The CLI
+knows what it held from its activity log. A push replaces or removes a
+copy that differs and prints the old
 value. Run `sync pull` first if you've edited in the web app, so you can
 keep the edit. Pull only reads an event the web app saved last: if an
 older version pushed after your edit, the printed value is the only

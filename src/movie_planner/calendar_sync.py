@@ -172,21 +172,23 @@ def _text_value(component: icalendar.Component, name: str) -> str:
     return unescape_text(str(value[0] if isinstance(value, list) else value))
 
 
+# What the web app keeps in its own properties for values the CLI only
+# writes into DESCRIPTION, by entry field. Its own take priority there.
+WEB_PROPERTIES = {
+    "notes": "X-NOTES",
+    "plot": "X-SYNOPSIS",
+    "awards": "X-AWARDS",
+    "released": "X-RELEASED",
+    "imdb_rating": "X-RATING-IMDB",
+    "rotten_tomatoes_rating": "X-RATING-ROTTEN-TOMATOES",
+    "metacritic_rating": "X-RATING-METACRITIC",
+    "letterboxd_url": "X-LETTERBOXD-URL",
+    "letterboxd_rating": "X-LETTERBOXD-RATING",
+}
+
+
 def _web_values(entry: Entry) -> dict[str, str | None]:
-    """What the web app keeps in its own properties for values the CLI
-    only writes into DESCRIPTION. Its own take priority there.
-    """
-    return {
-        "X-NOTES": entry.notes,
-        "X-SYNOPSIS": entry.plot,
-        "X-AWARDS": entry.awards,
-        "X-RELEASED": entry.released,
-        "X-RATING-IMDB": entry.imdb_rating,
-        "X-RATING-ROTTEN-TOMATOES": entry.rotten_tomatoes_rating,
-        "X-RATING-METACRITIC": entry.metacritic_rating,
-        "X-LETTERBOXD-URL": entry.letterboxd_url,
-        "X-LETTERBOXD-RATING": entry.letterboxd_rating,
-    }
+    return {prop: getattr(entry, name) for name, prop in WEB_PROPERTIES.items()}
 
 
 def web_copy(value: str) -> str | None:
@@ -234,6 +236,24 @@ def _update_web_values(
     return changed
 
 
+def _remove_cleared_web_values(
+    event: icalendar.Component, cleared: Mapping[str, set[str]]
+) -> list[str]:
+    """Removes the web app's copy of a value the CLI has cleared. Only a
+    copy of something the CLI once held goes: the web app looks some values
+    up itself, and its user can type new ones. Returns the names removed.
+    """
+    removed = []
+    for name, held in cleared.items():
+        if name not in event:
+            continue
+        copies = {copy for value in held for copy in (unix_newlines(value), web_copy(value))}
+        if unix_newlines(_text_value(event, name)) in copies:
+            event.pop(name)
+            removed.append(name)
+    return removed
+
+
 def _changes(event: icalendar.Component, replacement: icalendar.Component, name: str) -> bool:
     # The web app drops DESCRIPTION on every edit, so re-adding it is no news.
     # Any other property it left out was cleared, and this would bring it back.
@@ -246,7 +266,11 @@ def _changes(event: icalendar.Component, replacement: icalendar.Component, name:
 
 
 def _merge(
-    existing: str, new: str, owned: frozenset[str], web_values: Mapping[str, str | None]
+    existing: str,
+    new: str,
+    owned: frozenset[str],
+    web_values: Mapping[str, str | None],
+    cleared: Mapping[str, set[str]],
 ) -> str:
     """The existing event with the CLI's own properties replaced by the new
     ones, so anything another app added stays (movie-planner#605).
@@ -262,6 +286,7 @@ def _merge(
     # Read before the web app's copies are overwritten.
     previous = {name: _text_value(event, name) for name in web_values if name in event}
     rewritten = _update_web_values(event, web_values)
+    rewritten += _remove_cleared_web_values(event, cleared)
     if rewritten and not saved_by_web:
         # An older release kept the copy when it pushed, so this can be a web
         # edit that was never pulled. Printing it is all that saves it.
@@ -352,10 +377,14 @@ class CalendarClient:
         *,
         owned: frozenset[str],
         web_values: Mapping[str, str | None] | None = None,
+        cleared: Mapping[str, set[str]] | None = None,
     ) -> None:
-        """`owned` names the X- properties the CLI writes, set or not."""
+        """`owned` names the X- properties the CLI writes, set or not.
+        `cleared` has the earlier values of each web app property whose value
+        the CLI no longer holds.
+        """
         event = self._calendar.event_by_uid(uid)
-        event.data = _merge(event.data, ical_text, owned, web_values or {})
+        event.data = _merge(event.data, ical_text, owned, web_values or {}, cleared or {})
         event.save()
 
     def delete_event(self, uid: str) -> None:
@@ -571,7 +600,15 @@ class CalendarSync:
         logger.debug("Calendar push (update, uid=%s):\n%s", entry.caldav_uid, ical_text)
         try:
             self._client.update_event(
-                entry.caldav_uid, ical_text, owned=frozenset(values), web_values=_web_values(entry)
+                entry.caldav_uid,
+                ical_text,
+                owned=frozenset(values),
+                web_values=_web_values(entry),
+                cleared={
+                    prop: self._store.previous_values(entry.id, name)
+                    for name, prop in WEB_PROPERTIES.items()
+                    if not getattr(entry, name)
+                },
             )
         except NotFoundError:
             # The calendar no longer has this UID - wiped or rebuilt

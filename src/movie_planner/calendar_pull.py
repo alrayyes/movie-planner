@@ -14,7 +14,12 @@ from datetime import date, datetime, time
 
 import icalendar
 
-from movie_planner.calendar_sync import unescape_text, unix_newlines, web_copy
+from movie_planner.calendar_sync import (
+    WEB_PROPERTIES,
+    unescape_text,
+    unix_newlines,
+    web_copy,
+)
 from movie_planner.store import Entry, Store
 from movie_planner.venue_locations import KNOWN_VENUE_LOCATIONS
 
@@ -48,19 +53,6 @@ class ParsedEvent:
     web: dict[str, str | None] = field(default_factory=dict)
 
 
-_WEB_PROPERTIES = {
-    "notes": "X-NOTES",
-    "plot": "X-SYNOPSIS",
-    "awards": "X-AWARDS",
-    "released": "X-RELEASED",
-    "imdb_rating": "X-RATING-IMDB",
-    "rotten_tomatoes_rating": "X-RATING-ROTTEN-TOMATOES",
-    "metacritic_rating": "X-RATING-METACRITIC",
-    "letterboxd_url": "X-LETTERBOXD-URL",
-    "letterboxd_rating": "X-LETTERBOXD-RATING",
-}
-
-
 def _web_fields(vevent: icalendar.Event) -> dict[str, str | None]:
     """The web app's own values, when it saved the event last.
 
@@ -70,7 +62,7 @@ def _web_fields(vevent: icalendar.Event) -> dict[str, str | None]:
     """
     if _text(vevent, "X-LAST-MODIFIED-BY") != "web" or "DESCRIPTION" in vevent:
         return {}
-    return {name: _text(vevent, prop) or None for name, prop in _WEB_PROPERTIES.items()}
+    return {name: _text(vevent, prop) or None for name, prop in WEB_PROPERTIES.items()}
 
 
 def _text(vevent: icalendar.Event, name: str) -> str | None:

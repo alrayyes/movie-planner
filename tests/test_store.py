@@ -1533,3 +1533,28 @@ def test_deleting_an_entry_drops_its_marker(store: Store) -> None:
     store.delete_entry(entry_id)
 
     assert store.omdb_answered_incomplete_ids(today=date(2026, 3, 1)) == set()
+
+
+def test_previous_values_are_what_an_entry_held_before(store: Store) -> None:
+    medium = store.add_medium("cinema", is_physical_place=True)
+    entry = store.create_entry(title="Dune", date=date(2026, 1, 1), medium_id=medium.id)
+    other = store.create_entry(title="Tron", date=date(2026, 1, 2), medium_id=medium.id)
+    store.update_entry(entry.id, notes="first")
+    store.update_entry(entry.id, notes="second")
+    store.update_entry(entry.id, notes=None)
+    store.update_entry(other.id, notes="someone else's")
+    store.update_entry(other.id, notes=None)
+
+    assert store.previous_values(entry.id, "notes") == {"first", "second"}
+
+
+def test_previous_values_stop_at_the_entrys_own_creation(store: Store) -> None:
+    medium = store.add_medium("cinema", is_physical_place=True)
+    old = store.create_entry(title="Dune", date=date(2026, 1, 1), medium_id=medium.id)
+    store.update_entry(old.id, notes="deleted with it")
+    store.update_entry(old.id, notes=None)
+    store.delete_entry(old.id)
+    new = store.create_entry(title="Tron", date=date(2026, 1, 2), medium_id=medium.id)
+    assert new.id == old.id
+
+    assert store.previous_values(new.id, "notes") == set()
