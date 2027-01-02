@@ -159,6 +159,9 @@ From                          Subject                Date
 Pathé Nederland <noreply@...> Your weekly newsletter  2026-07-05
 ```
 
+A message that can't be read at all, such as one in an unknown character
+set, is skipped and named on stderr. The rest of the run carries on.
+
 `--since`/`--until` scope a run to a date range, for a cron job that
 only wants to re-check its own window each time rather than the whole
 mailbox - the tool itself keeps no state between runs, so the caller

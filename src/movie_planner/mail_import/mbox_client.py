@@ -9,7 +9,13 @@ from collections.abc import Iterable, Sequence
 from datetime import datetime
 from pathlib import Path
 
-from movie_planner.mail_import.envelope import MailFetchError, sender_domain, sent_at
+from movie_planner.mail_import.envelope import (
+    MailFetchError,
+    message_text,
+    sender_domain,
+    sent_at,
+    skip_unreadable,
+)
 
 # mutmut leaves these alone: header names ignore case, so it would only
 # report changes no test can see.
@@ -59,7 +65,14 @@ class MboxMailClient:
             raise MailFetchError(f"could not read mbox file {path}: {e}") from e
 
         try:
-            for message in box:
+            for number, key in enumerate(box.iterkeys(), start=1):
+                # Reading decodes the "From " separator line as ASCII.
+                try:
+                    message = box[key]
+                except UnicodeDecodeError as e:
+                    skip_unreadable(f"message {number} in {path}", e)
+                    continue
+
                 domain = sender_domain(str(message[_FROM]))  # pragma: no mutate
                 if domain not in wanted:
                     continue
@@ -77,14 +90,20 @@ class MboxMailClient:
                 # that ends up in more than one configured mbox file) -
                 # a message with none is never skipped for "already seen".
                 message_id = message[_MESSAGE_ID]
+                identities: set[bytes] = set()
                 if message_id is not None:
                     # str() of a non-ASCII header turns every such byte into
                     # the same character; encode() keeps ids apart.
-                    key = message_id.encode()
-                    if key in seen_message_ids:
+                    identity = message_id.encode()
+                    if identity in seen_message_ids:
                         continue
-                    seen_message_ids.add(key)
+                    identities.add(identity)
 
-                yield message.as_string()
+                text = message_text(message)
+                if text is None:
+                    continue
+                # Only now, so a readable copy elsewhere still gets its turn.
+                seen_message_ids.update(identities)
+                yield text
         finally:
             box.close()

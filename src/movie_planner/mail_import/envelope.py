@@ -6,8 +6,10 @@ design.md's "Same repo, new module" decision).
 """
 
 import email
+import email.message
 import email.policy
 import email.utils
+import logging
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -16,6 +18,8 @@ from html import unescape
 from typing import Protocol
 
 from movie_planner.errors import MoviePlannerError
+
+logger = logging.getLogger(__name__)
 
 
 class MailFetchError(MoviePlannerError):
@@ -78,6 +82,31 @@ def sent_at(date_header: object) -> datetime | None:
     return sent if sent.tzinfo else sent.replace(tzinfo=UTC)
 
 
+# Header lookups ignore case, so these are names rather than literals to mutate.
+_DATE = "Date"
+_FROM = "From"
+
+
+def skip_unreadable(which: str, error: Exception) -> None:
+    """Says that a mail source passed over a message, and why. Only the
+    error's type: its text can quote a whole header.
+    """
+    logger.warning("Skipped an unreadable message (%s): %s", which, type(error).__name__)
+
+
+def message_text(message: email.message.Message) -> str | None:
+    """The message as RFC822 text, or None, having said so, when it can't
+    be written back out.
+    """
+    try:
+        return message.as_string()
+    # Broken mail raises whatever the stdlib trips over, and one message
+    # mustn't end the run.
+    except Exception as e:  # noqa: BLE001
+        skip_unreadable(f"{message[_DATE]}, {message[_FROM]}", e)
+        return None
+
+
 def sender_domain(from_address: str) -> str | None:
     """The lowercased domain of an RFC822 From header's address, or
     None when it doesn't look like one - e.g. "Pathé Nederland
@@ -90,6 +119,16 @@ def sender_domain(from_address: str) -> str | None:
 
 
 def extract_envelope(raw: str) -> MailEnvelope:
+    try:
+        return _parse_envelope(raw)
+    except MailFetchError:
+        raise
+    # As in message_text: odd mail raises all sorts, headers included.
+    except Exception as e:
+        raise MailFetchError(f"email can't be decoded: {type(e).__name__}") from e
+
+
+def _parse_envelope(raw: str) -> MailEnvelope:
     # A few mutmut survivors here are equivalent, not gaps (issue #289):
     # `[0]` after any `str.split(sep, n)` is always "everything up to
     # the first occurrence of sep", regardless of what `n` actually is

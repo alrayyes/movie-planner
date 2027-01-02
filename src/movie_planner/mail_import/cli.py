@@ -4,6 +4,7 @@ console-script entry point" decision). `movie-planner --help` never
 mentions any of this.
 """
 
+import email
 import getpass
 import json
 import re
@@ -438,11 +439,13 @@ def fetch(
     for raw in raw_messages:
         try:
             envelopes.append(extract_envelope(raw))
-        except MailFetchError:
-            # Not even a well-formed email - nothing to show in a
-            # from/subject/date review table, so it's dropped rather
-            # than reported.
-            continue
+        except MailFetchError as e:
+            # Nothing to show in the review table, so it's named on stderr,
+            # which leaves stdout to --envelopes-only.
+            head = email.message_from_string(raw)
+            typer.echo(
+                f"Skipped an unreadable message ({head['Date']}, {head['From']}): {e}", err=True
+            )
 
     if envelopes_only:
         for envelope in envelopes:
