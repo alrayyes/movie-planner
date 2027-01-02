@@ -1,5 +1,6 @@
 from datetime import date, time
 from email.message import EmailMessage
+from time import monotonic
 
 import pytest
 from fixtures import (
@@ -653,3 +654,14 @@ def test_keeps_the_whole_of_a_prefixed_booking_number(ref: str) -> None:
     body = PATHE_EMAIL_PLAIN.replace(PATHE_BOOKING_REF, ref)
 
     assert parse_pathe_email(body).booking_ref == ref
+
+
+@pytest.mark.parametrize("filler", ["x", "Saturday word ", "Row "])
+def test_rejects_a_long_mail_that_is_not_a_booking_quickly(filler: str) -> None:
+    body = filler * (40_000 // len(filler))
+    started = monotonic()
+
+    with pytest.raises(PatheEmailParseError):
+        parse_pathe_email(body)
+
+    assert monotonic() - started < 1
