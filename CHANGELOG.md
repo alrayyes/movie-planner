@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.42.1](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.42.0...movie-planner-v1.42.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* a venue detail set again is no longer cleared ([#708](https://github.com/alrayyes/movie-planner/issues/708)) ([9842d3d](https://github.com/alrayyes/movie-planner/commit/9842d3d02003a82457f9fc19341da8ca7bbad7fe))
+* keep mail with an empty Message-ID ([#711](https://github.com/alrayyes/movie-planner/issues/711)) ([69ae5c8](https://github.com/alrayyes/movie-planner/commit/69ae5c8edc7423e9e9bcd7319cbb73c68f451cc9))
+
 ## [1.42.0](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.41.7...movie-planner-v1.42.0) (2027-01-02)
 
 
