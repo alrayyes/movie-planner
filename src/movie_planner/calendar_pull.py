@@ -216,7 +216,18 @@ class RemovedCandidate:
     entry: Entry
 
 
-Candidate = NewCandidate | ChangedCandidate | RemovedCandidate
+@dataclass(frozen=True)
+class LinkCandidate:
+    """An entry and an event that are the same viewing under another UID.
+    Accepting it takes the UID and nothing else, so the link alone never
+    overwrites what the entry holds.
+    """
+
+    entry: Entry
+    uid: str
+
+
+Candidate = NewCandidate | ChangedCandidate | RemovedCandidate | LinkCandidate
 
 
 def _venue_name_for_entry(store: Store, entry: Entry) -> str | None:
@@ -312,15 +323,16 @@ def detect_candidates(store: Store, ical_texts: list[str]) -> list[Candidate]:
 
     for entry in entries:
         link = links.get(entry.id)
-        if link is None and entry.caldav_uid is None:
+        if link is not None:
+            candidates.append(LinkCandidate(entry=entry, uid=link.uid))
             continue
-        parsed = link or events_by_uid.get(entry.caldav_uid or "")
+        if entry.caldav_uid is None:
+            continue
+        parsed = events_by_uid.get(entry.caldav_uid)
         if parsed is None:
             candidates.append(RemovedCandidate(entry=entry))
             continue
         diffs = _diff_entry(entry, parsed, _venue_name_for_entry(store, entry))
-        if link is not None:
-            diffs.insert(0, FieldDiff("caldav_uid", entry.caldav_uid, parsed.uid))
         if diffs:
             candidates.append(ChangedCandidate(entry=entry, parsed=parsed, diffs=diffs))
 

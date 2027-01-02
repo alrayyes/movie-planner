@@ -9,6 +9,7 @@ import pytest
 from movie_planner.calendar_pull import (
     ChangedCandidate,
     FieldDiff,
+    LinkCandidate,
     NewCandidate,
     ParsedEvent,
     RemovedCandidate,
@@ -945,10 +946,18 @@ def test_detect_candidates_links_an_entry_to_the_event_with_its_date_and_title(
 
     (candidate,) = detect_candidates(store, [_event("new-uid")])
 
-    assert isinstance(candidate, ChangedCandidate)
+    assert isinstance(candidate, LinkCandidate)
     assert candidate.entry.id == entry.id
-    assert candidate.parsed.uid == "new-uid"
-    assert candidate.diffs == [FieldDiff("caldav_uid", old_uid, "new-uid")]
+    assert candidate.uid == "new-uid"
+
+
+def test_detect_candidates_never_links_an_entry_already_on_the_calendar(store: Store) -> None:
+    _logged(store, "owned")
+
+    (candidate,) = detect_candidates(store, [_event("owned"), _event("second")])
+
+    assert isinstance(candidate, NewCandidate)
+    assert candidate.parsed.uid == "second"
 
 
 @pytest.mark.parametrize(
@@ -1005,9 +1014,7 @@ def test_detect_candidates_links_each_title_on_its_own(store: Store) -> None:
         store, [_event("new-arrival", title="Arrival"), _event("new-dune")]
     )
 
-    assert [
-        (c.entry.title, c.parsed.uid) for c in candidates if isinstance(c, ChangedCandidate)
-    ] == [
+    assert [(c.entry.title, c.uid) for c in candidates if isinstance(c, LinkCandidate)] == [
         ("Dune", "new-dune"),
         ("Arrival", "new-arrival"),
     ]

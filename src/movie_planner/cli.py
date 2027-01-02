@@ -25,6 +25,7 @@ from movie_planner.bug_report import build_bug_report
 from movie_planner.calendar_pull import (
     Candidate,
     ChangedCandidate,
+    LinkCandidate,
     NewCandidate,
     ParsedEvent,
     RemovedCandidate,
@@ -2325,7 +2326,6 @@ def _apply_changed_candidate(store: Store, candidate: ChangedCandidate) -> None:
     venue_row = store.get_or_create_venue(parsed.venue_name) if parsed.venue_name else None
     store.update_entry(
         candidate.entry.id,
-        caldav_uid=parsed.uid,
         title=parsed.title,
         date=parsed.date,
         start_time=parsed.start_time,
@@ -2364,6 +2364,15 @@ def _handle_candidate(store: Store, candidate: Candidate) -> bool:
         if not typer.confirm("Apply this change to the local store?"):
             return False
         _apply_changed_candidate(store, candidate)
+        return True
+    if isinstance(candidate, LinkCandidate):
+        entry = candidate.entry
+        typer.echo(
+            f"Entry {entry.id}: '{entry.title}' ({entry.date}) is on the calendar under a new UID"
+        )
+        if not typer.confirm("Link them?"):
+            return False
+        store.update_entry(entry.id, caldav_uid=candidate.uid)
         return True
     typer.echo(_describe_removed_candidate(candidate))
     if not typer.confirm("Remove this entry from the local store?"):
