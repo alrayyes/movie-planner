@@ -29,8 +29,9 @@ from movie_planner.calendar_pull import (
     NewCandidate,
     ParsedEvent,
     RemovedCandidate,
+    UnreadableEvent,
     detect_candidates,
-    parse_event,
+    read_events,
 )
 from movie_planner.calendar_sync import CalendarClient, CalendarSync, combine_events
 from movie_planner.display import (
@@ -2400,19 +2401,38 @@ def _copy_database(store: Store, db_path: Path) -> Path:
     return target
 
 
+def _name_unreadable(unreadable: list[UnreadableEvent]) -> None:
+    for event in unreadable:
+        typer.echo(f"Skipping an event that can't be read: {event.name}", err=True)
+
+
 def _overwrite_store(store: Store, db_path: Path, ical_texts: list[str], *, yes: bool) -> None:
     """Makes the local store match the calendar, after one question."""
     if not ical_texts:
         # A wrong calendar URL must not delete every entry.
         typer.echo("The calendar has no events, so nothing was changed.", err=True)
         raise typer.Exit(1)
-    uids = {parse_event(text).uid for text in ical_texts}
+    events, unreadable = read_events(ical_texts)
+    _name_unreadable(unreadable)
+    if not events:
+        typer.echo("The calendar has no events that can be read, so nothing was changed.", err=True)
+        raise typer.Exit(1)
+    uids = {e.uid for e in events}
     candidates = detect_candidates(store, ical_texts)
     added = [c for c in candidates if isinstance(c, NewCandidate)]
     links = [c for c in candidates if isinstance(c, LinkCandidate)]
     changed = sum(isinstance(c, ChangedCandidate | LinkCandidate) for c in candidates)
     linked = {c.entry.id for c in links}
     orphans = [e for e in store.list_entries() if e.caldav_uid not in uids and e.id not in linked]
+    # An entry whose event is there but can't be read isn't gone. Without a
+    # UID there's no telling whose event it is, so then nothing is.
+    odd_uids = {e.uid for e in unreadable}
+    odd_titles = {e.title for e in unreadable if e.title is not None}
+    orphans = [
+        e
+        for e in orphans
+        if None not in odd_uids and e.caldav_uid not in odd_uids and e.title not in odd_titles
+    ]
     if not (added or changed or orphans):
         typer.echo("Nothing to pull - the calendar matches the local store.")
         return
@@ -2472,7 +2492,9 @@ def sync_pull(
         if overwrite:
             _overwrite_store(store, cfg.db_path, client.list_events(), yes=yes)
             return
-        candidates = detect_candidates(store, client.list_events())
+        texts = client.list_events()
+        _name_unreadable(read_events(texts)[1])
+        candidates = detect_candidates(store, texts)
         if not candidates:
             typer.echo("Nothing to pull - the calendar matches the local store.")
             return
@@ -2495,7 +2517,12 @@ def _overwrite_calendar(cfg: config_module.Config, store: Store, *, yes: bool) -
         raise typer.Exit(1)
     client = _connect_calendar(cfg)
     texts = client.list_events()
-    uids = {parse_event(text).uid for text in texts}
+    events, unreadable = read_events(texts)
+    _name_unreadable(unreadable)
+    # What can't be read is left alone: not updated, and never deleted.
+    odd_uids = {e.uid for e in unreadable}
+    entries = [e for e in entries if e.caldav_uid not in odd_uids]
+    uids = {e.uid for e in events}
     links = {
         c.entry.id: c.uid for c in detect_candidates(store, texts) if isinstance(c, LinkCandidate)
     }
@@ -2513,7 +2540,8 @@ def _overwrite_calendar(cfg: config_module.Config, store: Store, *, yes: bool) -
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     copy = cfg.db_path.with_name(f"calendar-{stamp}.ics")
     copy.touch(mode=0o600)
-    copy.write_bytes(combine_events(texts))
+    odd_texts = {e.text for e in unreadable if e.uid is None}
+    copy.write_bytes(combine_events([t for t in texts if t not in odd_texts]))
     typer.echo(f"Calendar copied to {copy}")
 
     updated = added = deleted = 0
