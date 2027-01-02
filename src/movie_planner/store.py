@@ -1079,6 +1079,22 @@ class Store:
             for r in rows
         ]
 
+    def previous_values(self, entry_id: int, field: str) -> set[str]:
+        """Every text value `field` held before a change, from the activity
+        log. It stops at the entry's creation, since a deleted entry's id
+        can be used again.
+        """
+        values: set[str] = set()
+        for activity in self.list_activity():  # newest first
+            if activity.entry_id != entry_id:
+                continue
+            if activity.action == "create":
+                break
+            old = (activity.changes or {}).get(field, (None, None))[0]
+            if isinstance(old, str) and old:
+                values.add(old)
+        return values
+
     def record_import_failure(self, *, source: str, row_number: int, error: str) -> ImportFailure:
         created_at = datetime.datetime.now(datetime.UTC).isoformat()
         cur = self._conn.execute(

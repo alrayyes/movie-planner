@@ -1755,6 +1755,61 @@ def test_update_warns_that_notes_cleared_in_the_web_app_come_back(
     assert "will show X-NOTES again" in caplog.text
 
 
+def _cleared(store: Store, web_line: str, *held: str | None) -> str:
+    """Pushes an entry holding each of `held` in turn, then gives the event
+    the web app's own line and pushes the last one again.
+    """
+    calendar = FakeCalendar()
+    medium = store.add_medium("cinema", is_physical_place=True)
+    entry = store.create_entry(title="Dune", date=date(2026, 1, 1), medium_id=medium.id)
+    sync = CalendarSync(store, CalendarClient(calendar))
+    entry = sync.push_new(entry, venue=None)
+    assert entry.caldav_uid is not None
+    for notes in held:
+        entry = store.update_entry(entry.id, notes=notes)
+    assert entry.caldav_uid is not None
+    event = calendar.events_by_uid[entry.caldav_uid]
+    event.data = event.data.replace("END:VEVENT", f"{web_line}\r\nEND:VEVENT")
+    sync.push_update(entry, venue=None)
+    return event.data
+
+
+@pytest.mark.parametrize("empty", [None, ""])
+@pytest.mark.parametrize(
+    "web_line", ["X-NOTES:loved it\\nsat close", "X-NOTES:loved it"], ids=["whole", "cut short"]
+)
+def test_update_removes_the_web_copy_of_a_cleared_value(
+    store: Store, web_line: str, empty: str | None
+) -> None:
+    data = _cleared(store, web_line, "loved it\r\nsat close", empty)
+
+    assert "X-NOTES" not in data
+
+
+def test_update_removes_the_web_copy_of_a_value_held_before_the_last_one(store: Store) -> None:
+    assert "X-NOTES" not in _cleared(store, "X-NOTES:first", "first", "second", None)
+
+
+def test_update_keeps_a_web_value_that_was_never_the_clis(store: Store) -> None:
+    assert "X-NOTES:typed in the web" in _cleared(
+        store, "X-NOTES:typed in the web", "from the cli", None
+    )
+
+
+def test_update_keeps_the_web_copy_of_a_value_set_again(store: Store) -> None:
+    assert "X-NOTES:loved it" in _cleared(
+        store, "X-NOTES:loved it", "loved it", "hated it", "loved it"
+    )
+
+
+def test_update_warns_which_web_copy_it_removed(
+    store: Store, caplog: pytest.LogCaptureFixture
+) -> None:
+    _cleared(store, "X-NOTES:loved it", "loved it", None)
+
+    assert "X-NOTES (was 'loved it')" in caplog.text
+
+
 def test_update_warning_carries_the_value_being_overwritten(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
