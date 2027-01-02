@@ -198,9 +198,15 @@ to the calendar, if something else needs to read it.
 event on the calendar and compares it against the local store,
 showing each new, changed, or removed entry it finds one at a time
 for approval — nothing is written without an explicit yes, and
-declining leaves it to be offered again next time. It's a manually
-run, one-shot reconciliation, not a background job — for catching up
-after using [movie-planner-web](https://github.com/alrayyes/movie-planner-web)
+declining leaves it to be offered again next time. An entry and an
+event with no UID in common but the same date and title are offered as
+a link, which takes the event's UID and changes nothing else. A later
+pull offers where the two differ. Nothing is linked when the match is
+not unique.
+
+It's a manually run, one-shot reconciliation, not a background job — for
+catching up after using
+[movie-planner-web](https://github.com/alrayyes/movie-planner-web)
 to create, edit, or delete an entry directly on the calendar. See
 [`calendar-schema.md`](calendar-schema.md) for exactly which
 fields it compares: structured `X-*` properties, including the web app's

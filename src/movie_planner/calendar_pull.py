@@ -9,6 +9,7 @@ caller (`cli.py`'s `sync pull`) applies an approved candidate via
 `Store.create_entry`/`update_entry`/`delete_entry`.
 """
 
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
 
@@ -215,7 +216,18 @@ class RemovedCandidate:
     entry: Entry
 
 
-Candidate = NewCandidate | ChangedCandidate | RemovedCandidate
+@dataclass(frozen=True)
+class LinkCandidate:
+    """An entry and an event that are the same viewing under another UID.
+    Accepting it takes the UID and nothing else, so the link alone never
+    overwrites what the entry holds.
+    """
+
+    entry: Entry
+    uid: str
+
+
+Candidate = NewCandidate | ChangedCandidate | RemovedCandidate | LinkCandidate
 
 
 def _venue_name_for_entry(store: Store, entry: Entry) -> str | None:
@@ -266,10 +278,30 @@ def _diff_web_fields(entry: Entry, parsed: ParsedEvent) -> list[FieldDiff]:
     return diffs
 
 
+def _link_by_date_and_title(
+    entries: list[Entry], events: list[ParsedEvent]
+) -> dict[int, ParsedEvent]:
+    """Pairs entries and events that no UID joins, by entry id. A date and
+    title shared by more than one on either side says nothing, so those are
+    left alone.
+    """
+    by_key: defaultdict[tuple[date, str], tuple[list[Entry], list[ParsedEvent]]]
+    by_key = defaultdict(lambda: ([], []))
+    for entry in entries:
+        by_key[entry.date, entry.title][0].append(entry)
+    for event in events:
+        by_key[event.date, event.title][1].append(event)
+    return {
+        same[0].id: found[0]
+        for same, found in by_key.values()
+        if len(same) == 1 and len(found) == 1
+    }
+
+
 def detect_candidates(store: Store, ical_texts: list[str]) -> list[Candidate]:
     """Reads every event's UID and compares it against the local store's
     entries by `caldav_uid` - see spec.md's three detection
-    requirements. Read-only: nothing here writes to the store, so
+    requirements. What no UID joins is linked by date and title. Read-only: nothing here writes to the store, so
     running `sync pull` to see what it would do is always safe.
     """
     parsed_events = [parse_event(text) for text in ical_texts]
@@ -277,13 +309,23 @@ def detect_candidates(store: Store, ical_texts: list[str]) -> list[Candidate]:
     entries = store.list_entries()
     synced_entries_by_uid = {e.caldav_uid: e for e in entries if e.caldav_uid is not None}
 
+    links = _link_by_date_and_title(
+        [e for e in entries if e.caldav_uid not in events_by_uid],
+        [p for p in parsed_events if p.uid not in synced_entries_by_uid],
+    )
+    linked_uids = {p.uid for p in links.values()}
+
     candidates: list[Candidate] = [
         NewCandidate(parsed=parsed)
         for parsed in parsed_events
-        if parsed.uid not in synced_entries_by_uid
+        if parsed.uid not in synced_entries_by_uid and parsed.uid not in linked_uids
     ]
 
     for entry in entries:
+        link = links.get(entry.id)
+        if link is not None:
+            candidates.append(LinkCandidate(entry=entry, uid=link.uid))
+            continue
         if entry.caldav_uid is None:
             continue
         parsed = events_by_uid.get(entry.caldav_uid)
