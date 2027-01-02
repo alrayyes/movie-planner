@@ -15,9 +15,6 @@
   "src/movie_planner/display.py": {
     "survived": 32
   },
-  "src/movie_planner/duplicates.py": {
-    "survived": 21
-  },
   "src/movie_planner/importers.py": {
     "survived": 38
   },
