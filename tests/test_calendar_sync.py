@@ -1796,6 +1796,12 @@ def test_update_keeps_a_web_value_that_was_never_the_clis(store: Store) -> None:
     )
 
 
+def test_update_keeps_the_web_copy_of_a_value_set_again(store: Store) -> None:
+    assert "X-NOTES:loved it" in _cleared(
+        store, "X-NOTES:loved it", "loved it", "hated it", "loved it"
+    )
+
+
 def test_update_warns_which_web_copy_it_removed(
     store: Store, caplog: pytest.LogCaptureFixture
 ) -> None:
