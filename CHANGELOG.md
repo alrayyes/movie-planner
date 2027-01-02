@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.41.1](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.41.0...movie-planner-v1.41.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* verify the IMAP server's certificate ([#677](https://github.com/alrayyes/movie-planner/issues/677)) ([a155f05](https://github.com/alrayyes/movie-planner/commit/a155f058827d7246db93d774fdac397a8ee0949a))
+
 ## [1.41.0](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.40.0...movie-planner-v1.41.0) (2027-01-01)
 
 
