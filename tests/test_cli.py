@@ -5613,7 +5613,9 @@ def test_update_refresh_metadata_marks_a_new_incomplete_answer(
     store.close()
 
 
-@pytest.mark.parametrize(("room", "expected"), [("IMAX", "IMAX"), ("DOLBY", None)])
+@pytest.mark.parametrize(
+    ("room", "expected"), [("IMAX", "IMAX"), ("DOLBY", "Dolby Cinema"), ("", None)]
+)
 def test_from_pathe_email_fills_a_named_room_type(
     config_path: Path,
     calendar: FakeCalendar,

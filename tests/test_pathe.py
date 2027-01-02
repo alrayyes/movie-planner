@@ -567,8 +567,9 @@ def _booking(screening_details: str | None) -> PatheBooking:
         ("Auditorium 2 DOLBY ATMOS", "Dolby Atmos"),
         ("Zaal 3 4DX, Rij 5 Stoel 2", "4DX"),
         ("Auditorium 4 screenx", "ScreenX"),
-        # A bare "Dolby" could be either product, so it isn't guessed.
-        ("Auditorium 1 DOLBY - Row 5 Seat 17", None),
+        # Pathé's own "DOLBY" halls are Dolby Cinema.
+        ("Auditorium 1 DOLBY - Row 5 Seat 17", "Dolby Cinema"),
+        ("Zaal 1 DOLBY, Rij 7 stoel 18", "Dolby Cinema"),
         ("Auditorium 7 - Row 1 Seat 2", None),
         # Only the room's own line counts, not the language line.
         ("IMAX version, Auditorium 7", None),
@@ -579,3 +580,69 @@ def test_room_type_comes_from_the_auditorium_line(
     details: str | None, room_type: str | None
 ) -> None:
     assert _booking(details).room_type == room_type
+
+
+# --- HTML-only mails with no multipart wrapper (2023 onwards) ---
+
+
+def _single_part_html(body: str) -> str:
+    msg = EmailMessage()
+    msg["From"] = "Pathé <noreply@example.com>"
+    msg["Subject"] = "Ticketbevestiging Example Film"
+    msg["Date"] = "Tue, 3 Oct 2023 12:00:00 +0200"
+    msg.set_content(body, subtype="html")
+    return msg.as_string()
+
+
+_DUTCH_TICKET_WITH_YEAR = """\
+<html><head><style>
+body {
+margin: 0;
+}
+</style></head><body><table>
+<tr><td>Bekijk hier de webversie</td></tr>
+<tr><td>Example Film (dolby)</td></tr>
+<tr><td>
+Zaterdag 7 oktober 2023 om 16:10 tot 18:30<br />
+Path&eacute; De Munt, Amsterdam
+</td></tr>
+<tr><td>
+Zaal 1 DOLBY <br />
+Rij 2 stoel 3 (Filmticket) <br />
+</td></tr>
+<tr><td>ABC1234</td></tr>
+<tr><td>Tickets</td></tr>
+<tr><td>Scan de QR-code bij de entree van de bioscoop.</td></tr>
+</table></body></html>
+"""
+
+
+@pytest.mark.parametrize("line_break", ["<br />", "<br>"])
+def test_parses_a_dutch_html_only_ticket_that_prints_its_year(line_break: str) -> None:
+    raw = _single_part_html(_DUTCH_TICKET_WITH_YEAR.replace("<br />", line_break))
+
+    booking = parse_pathe_email(raw)
+
+    assert booking.title == "Example Film"
+    assert booking.date == date(2023, 10, 7)
+    assert booking.start_time == time(16, 10)
+    assert booking.end_time == time(18, 30)
+    assert booking.cinema == "Pathé De Munt"
+    assert booking.booking_ref == "ABC1234"
+    assert (booking.row, booking.seat) == ("2", "3")
+    assert booking.room_type == "Dolby Cinema"
+
+
+def test_parses_a_ticket_whose_booking_number_has_no_prefix() -> None:
+    body = (
+        "Booking number\nAB12C34\nScan the QR code at the cinema. Enjoy.\n"
+        "Example Film\nOriginal Version\n"
+        "Friday 01/01/27,\n11:45 Expected to end at 14:35\nAdd to calendar\n"
+        "Pathé Arena\nAuditorium 14 IMAX -\nRow 7 Seat 8\n"
+    )
+
+    booking = parse_pathe_email(body)
+
+    assert booking.booking_ref == "AB12C34"
+    assert booking.title == "Example Film"
+    assert booking.room_type == "IMAX"

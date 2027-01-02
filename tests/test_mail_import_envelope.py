@@ -253,3 +253,12 @@ def test_extract_envelope_prefers_plain_with_a_digit_even_when_html_exists() -> 
 
     assert "Good Boy, booking AB1CD23" in envelope.body
     assert "HTML-capable client" not in envelope.body
+
+
+def test_extract_envelope_converts_a_single_part_html_mail_to_text() -> None:
+    msg = EmailMessage()
+    msg["From"] = "cinema@example.com"
+    msg["Date"] = "Tue, 3 Oct 2023 12:00:00 +0200"
+    msg.set_content("<html><body><p>Zaal 1</p></body></html>", subtype="html")
+
+    assert extract_envelope(msg.as_string()).body == "Zaal 1"
