@@ -9,6 +9,7 @@ caller (`cli.py`'s `sync pull`) applies an approved candidate via
 `Store.create_entry`/`update_entry`/`delete_entry`.
 """
 
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
 
@@ -266,10 +267,30 @@ def _diff_web_fields(entry: Entry, parsed: ParsedEvent) -> list[FieldDiff]:
     return diffs
 
 
+def _link_by_date_and_title(
+    entries: list[Entry], events: list[ParsedEvent]
+) -> dict[int, ParsedEvent]:
+    """Pairs entries and events that no UID joins, by entry id. A date and
+    title shared by more than one on either side says nothing, so those are
+    left alone.
+    """
+    by_key: defaultdict[tuple[date, str], tuple[list[Entry], list[ParsedEvent]]]
+    by_key = defaultdict(lambda: ([], []))
+    for entry in entries:
+        by_key[entry.date, entry.title][0].append(entry)
+    for event in events:
+        by_key[event.date, event.title][1].append(event)
+    return {
+        same[0].id: found[0]
+        for same, found in by_key.values()
+        if len(same) == 1 and len(found) == 1
+    }
+
+
 def detect_candidates(store: Store, ical_texts: list[str]) -> list[Candidate]:
     """Reads every event's UID and compares it against the local store's
     entries by `caldav_uid` - see spec.md's three detection
-    requirements. Read-only: nothing here writes to the store, so
+    requirements. What no UID joins is linked by date and title. Read-only: nothing here writes to the store, so
     running `sync pull` to see what it would do is always safe.
     """
     parsed_events = [parse_event(text) for text in ical_texts]
@@ -277,20 +298,29 @@ def detect_candidates(store: Store, ical_texts: list[str]) -> list[Candidate]:
     entries = store.list_entries()
     synced_entries_by_uid = {e.caldav_uid: e for e in entries if e.caldav_uid is not None}
 
+    links = _link_by_date_and_title(
+        [e for e in entries if e.caldav_uid not in events_by_uid],
+        [p for p in parsed_events if p.uid not in synced_entries_by_uid],
+    )
+    linked_uids = {p.uid for p in links.values()}
+
     candidates: list[Candidate] = [
         NewCandidate(parsed=parsed)
         for parsed in parsed_events
-        if parsed.uid not in synced_entries_by_uid
+        if parsed.uid not in synced_entries_by_uid and parsed.uid not in linked_uids
     ]
 
     for entry in entries:
-        if entry.caldav_uid is None:
+        link = links.get(entry.id)
+        if link is None and entry.caldav_uid is None:
             continue
-        parsed = events_by_uid.get(entry.caldav_uid)
+        parsed = link or events_by_uid.get(entry.caldav_uid or "")
         if parsed is None:
             candidates.append(RemovedCandidate(entry=entry))
             continue
         diffs = _diff_entry(entry, parsed, _venue_name_for_entry(store, entry))
+        if link is not None:
+            diffs.insert(0, FieldDiff("caldav_uid", entry.caldav_uid, parsed.uid))
         if diffs:
             candidates.append(ChangedCandidate(entry=entry, parsed=parsed, diffs=diffs))
 

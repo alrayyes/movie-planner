@@ -2325,6 +2325,7 @@ def _apply_changed_candidate(store: Store, candidate: ChangedCandidate) -> None:
     venue_row = store.get_or_create_venue(parsed.venue_name) if parsed.venue_name else None
     store.update_entry(
         candidate.entry.id,
+        caldav_uid=parsed.uid,
         title=parsed.title,
         date=parsed.date,
         start_time=parsed.start_time,

@@ -920,3 +920,94 @@ def test_line_endings_alone_are_not_a_web_change(store: Store, stored: str) -> N
     _web_entry(store, notes=stored)
 
     assert _diffs(store, _web_event(_SAVED_BY_WEB | {"X-NOTES": "a\nb"})) == {}
+
+
+# --- #698: an event with a new UID is still the same viewing ---
+
+
+def _event(uid: str, title: str = "Dune", on: date = date(2026, 1, 1)) -> str:
+    return build_vevent(
+        uid=uid, title=title, entry_date=on, start_time=None, end_time=None, venue=None
+    )
+
+
+def _logged(store: Store, uid: str | None, title: str = "Dune") -> Entry:
+    medium = store.get_or_create_medium("cinema", is_physical_place=True)
+    entry = store.create_entry(title=title, date=date(2026, 1, 1), medium_id=medium.id)
+    return store.update_entry(entry.id, caldav_uid=uid)
+
+
+@pytest.mark.parametrize("old_uid", ["old-uid", None], ids=["stale-uid", "never-synced"])
+def test_detect_candidates_links_an_entry_to_the_event_with_its_date_and_title(
+    store: Store, old_uid: str | None
+) -> None:
+    entry = _logged(store, old_uid)
+
+    (candidate,) = detect_candidates(store, [_event("new-uid")])
+
+    assert isinstance(candidate, ChangedCandidate)
+    assert candidate.entry.id == entry.id
+    assert candidate.parsed.uid == "new-uid"
+    assert candidate.diffs == [FieldDiff("caldav_uid", old_uid, "new-uid")]
+
+
+@pytest.mark.parametrize(
+    "event",
+    [_event("new-uid", title="Arrival"), _event("new-uid", on=date(2026, 1, 2))],
+    ids=["other-title", "other-date"],
+)
+def test_detect_candidates_links_nothing_when_date_or_title_differs(
+    store: Store, event: str
+) -> None:
+    _logged(store, "old-uid")
+
+    candidates = detect_candidates(store, [event])
+
+    assert [type(c) for c in candidates] == [NewCandidate, RemovedCandidate]
+
+
+def test_detect_candidates_links_nothing_when_two_events_share_date_and_title(
+    store: Store,
+) -> None:
+    _logged(store, "old-uid")
+
+    candidates = detect_candidates(store, [_event("one"), _event("two")])
+
+    assert [type(c) for c in candidates] == [NewCandidate, NewCandidate, RemovedCandidate]
+
+
+def test_detect_candidates_links_nothing_when_two_entries_share_date_and_title(
+    store: Store,
+) -> None:
+    _logged(store, "old-one")
+    _logged(store, "old-two")
+
+    candidates = detect_candidates(store, [_event("new-uid")])
+
+    assert [type(c) for c in candidates] == [NewCandidate, RemovedCandidate, RemovedCandidate]
+
+
+def test_detect_candidates_never_links_an_event_another_entry_owns(store: Store) -> None:
+    _logged(store, "owned")
+    _logged(store, "stale")
+
+    (candidate,) = detect_candidates(store, [_event("owned")])
+
+    assert isinstance(candidate, RemovedCandidate)
+    assert candidate.entry.caldav_uid == "stale"
+
+
+def test_detect_candidates_links_each_title_on_its_own(store: Store) -> None:
+    _logged(store, "old-dune")
+    _logged(store, "old-arrival", title="Arrival")
+
+    candidates = detect_candidates(
+        store, [_event("new-arrival", title="Arrival"), _event("new-dune")]
+    )
+
+    assert [
+        (c.entry.title, c.parsed.uid) for c in candidates if isinstance(c, ChangedCandidate)
+    ] == [
+        ("Dune", "new-dune"),
+        ("Arrival", "new-arrival"),
+    ]

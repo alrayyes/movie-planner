@@ -5688,3 +5688,32 @@ def test_sync_pull_stores_the_web_apps_notes(
     (stored,) = store.list_entries()
     assert stored.notes == "loved it"
     store.close()
+
+
+def test_sync_pull_accepting_a_linked_event_keeps_the_entry_and_takes_its_uid(
+    config_path: Path, calendar: FakeCalendar
+) -> None:
+    store = _store(config_path)
+    medium = store.get_or_create_medium("cinema", is_physical_place=True)
+    entry = store.create_entry(title="Arrival", date=date(2026, 2, 1), medium_id=medium.id)
+    store.update_entry(entry.id, caldav_uid="old-uid", notes="kept")
+    store.close()
+    calendar.add_event(
+        build_vevent(
+            uid="new-uid",
+            title="Arrival",
+            entry_date=date(2026, 2, 1),
+            start_time=None,
+            end_time=None,
+            venue=None,
+        )
+    )
+
+    result = runner.invoke(app, ["--config", str(config_path), "sync", "pull"], input="y\n")
+
+    assert result.exit_code == 0, result.output
+    assert "caldav_uid: 'old-uid' -> 'new-uid'" in result.output
+    store = _store(config_path)
+    (linked,) = store.list_entries()
+    assert (linked.id, linked.caldav_uid, linked.notes) == (entry.id, "new-uid", "kept")
+    store.close()
