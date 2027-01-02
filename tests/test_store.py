@@ -1558,3 +1558,23 @@ def test_previous_values_stop_at_the_entrys_own_creation(store: Store) -> None:
     assert new.id == old.id
 
     assert store.previous_values(new.id, "notes") == set()
+
+
+def test_update_venue_setting_a_cleared_field_again_stops_calling_it_cleared(
+    store: Store,
+) -> None:
+    store.get_or_create_venue("Rex")
+    store.update_venue("Rex", postal_code=None, street_address=None)
+
+    store.update_venue("Rex", postal_code="77")
+
+    assert store.cleared_venue_fields("Rex") == {"street_address"}
+
+
+def test_update_venue_keeps_other_fields_cleared_when_none_are_left_set(store: Store) -> None:
+    store.get_or_create_venue("Rex")
+    store.update_venue("Rex", city=None)
+
+    store.update_venue("Rex", city="Town")
+
+    assert store.cleared_venue_fields("Rex") == set()

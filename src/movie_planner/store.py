@@ -690,6 +690,7 @@ class Store:
                 "SELECT cleared_fields FROM venues WHERE id = ?", (venue.id,)
             ).fetchone()
             cleared = set((stored or "").split(",")) - {""}
+            cleared -= changes.keys()
             cleared |= {column for column, value in changes.items() if value is None}
             # The column names come from the fixed dict above, never from input.
             assignments = ", ".join(f"{column} = ?" for column in changes)
