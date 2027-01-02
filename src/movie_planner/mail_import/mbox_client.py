@@ -88,10 +88,10 @@ class MboxMailClient:
                 # Only a real, present Message-ID is a reliable enough
                 # identity to de-duplicate on (issue #188, for a message
                 # that ends up in more than one configured mbox file) -
-                # a message with none is never skipped for "already seen".
+                # a message with none, or an empty one, is never skipped as seen.
                 message_id = message[_MESSAGE_ID]
                 identities: set[bytes] = set()
-                if message_id is not None:
+                if message_id is not None and str(message_id).strip():
                     # str() of a non-ASCII header turns every such byte into
                     # the same character; encode() keeps ids apart.
                     identity = message_id.encode()
