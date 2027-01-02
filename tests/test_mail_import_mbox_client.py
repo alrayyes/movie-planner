@@ -290,13 +290,18 @@ def _mbox_message(*, separator: str = "sender", message_id: str, body: str) -> s
     )
 
 
+# A header after the id, for a message that names a charset nobody knows.
+_UNKNOWN_CHARSET_ID = "<a@example-chain.com>\nContent-Type: text/plain; charset=nope"
+
+
 @pytest.mark.parametrize(
     "unreadable",
     [
         _mbox_message(message_id="<a\x0cb@example-chain.com>", body="bad"),
         _mbox_message(separator="s\u00e9nder", message_id="<a@example-chain.com>", body="bad"),
+        _mbox_message(message_id=_UNKNOWN_CHARSET_ID, body="Path\u00e9"),
     ],
-    ids=["control-character-id", "non-ascii-separator"],
+    ids=["control-character-id", "non-ascii-separator", "unknown-charset"],
 )
 def test_fetch_skips_and_names_a_message_it_cannot_read(
     tmp_path: Path, caplog: pytest.LogCaptureFixture, unreadable: str
@@ -308,6 +313,24 @@ def test_fetch_skips_and_names_a_message_it_cannot_read(
     raw_messages = list(MboxMailClient(path).fetch(["example-chain.com"]))
 
     assert [extract_envelope(raw).body.strip() for raw in raw_messages] == ["good"]
-    assert caplog.messages[0].startswith(f"Skipped an unreadable message in {path}: ")
     assert len(caplog.messages) == 1
-    assert not caplog.messages[0].endswith(": None")
+    assert caplog.messages[0].startswith("Skipped an unreadable message (")
+    # Says which one, without quoting the broken header.
+    assert "noreply@example-chain.com" in caplog.messages[0] or (
+        f"message 1 in {path}" in caplog.messages[0]
+    )
+    assert "a\x0cb" not in caplog.messages[0]
+    assert not caplog.messages[0].endswith("NoneType")
+
+
+def test_fetch_reads_a_good_copy_of_a_message_whose_first_copy_is_unreadable(
+    tmp_path: Path,
+) -> None:
+    broken = tmp_path / "broken"
+    broken.write_bytes(_mbox_message(message_id=_UNKNOWN_CHARSET_ID, body="Path\u00e9").encode())
+    good = tmp_path / "good"
+    good.write_bytes(_mbox_message(message_id="<a@example-chain.com>", body="good").encode())
+
+    client = MboxMailClient(broken, extra_paths=[good])
+
+    assert len(list(client.fetch(["example-chain.com"]))) == 1

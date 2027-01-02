@@ -65,12 +65,12 @@ class MboxMailClient:
             raise MailFetchError(f"could not read mbox file {path}: {e}") from e
 
         try:
-            for key in box.iterkeys():
+            for number, key in enumerate(box.iterkeys(), start=1):
                 # Reading decodes the "From " separator line as ASCII.
                 try:
                     message = box[key]
                 except UnicodeDecodeError as e:
-                    skip_unreadable(path, e)
+                    skip_unreadable(f"message {number} in {path}", e)
                     continue
 
                 domain = sender_domain(str(message[_FROM]))  # pragma: no mutate
@@ -90,17 +90,20 @@ class MboxMailClient:
                 # that ends up in more than one configured mbox file) -
                 # a message with none is never skipped for "already seen".
                 message_id = message[_MESSAGE_ID]
+                identities: set[bytes] = set()
                 if message_id is not None:
                     # str() of a non-ASCII header turns every such byte into
                     # the same character; encode() keeps ids apart.
                     identity = message_id.encode()
                     if identity in seen_message_ids:
                         continue
-                    seen_message_ids.add(identity)
+                    identities.add(identity)
 
-                text = message_text(message, path)
+                text = message_text(message)
                 if text is None:
                     continue
+                # Only now, so a readable copy elsewhere still gets its turn.
+                seen_message_ids.update(identities)
                 yield text
         finally:
             box.close()

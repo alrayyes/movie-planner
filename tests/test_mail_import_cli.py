@@ -848,5 +848,5 @@ def test_fetch_names_a_message_it_cannot_decode_and_imports_the_rest(tmp_path: P
     assert [json.loads(line)["subject"] for line in result.stdout.splitlines()] == ["Fine"]
     assert result.stderr.startswith(
         "Skipped an unreadable message (Mon, 06 Jul 2026 08:00:00 +0200, "
-        "noreply@service.pathe.nl): email body can't be decoded: "
+        "noreply@service.pathe.nl): email can't be decoded: LookupError"
     )

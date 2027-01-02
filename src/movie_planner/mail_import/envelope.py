@@ -6,7 +6,6 @@ design.md's "Same repo, new module" decision).
 """
 
 import email
-import email.errors
 import email.message
 import email.policy
 import email.utils
@@ -16,7 +15,6 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from html import unescape
-from pathlib import Path
 from typing import Protocol
 
 from movie_planner.errors import MoviePlannerError
@@ -84,19 +82,28 @@ def sent_at(date_header: object) -> datetime | None:
     return sent if sent.tzinfo else sent.replace(tzinfo=UTC)
 
 
-def skip_unreadable(path: Path, error: Exception) -> None:
-    """Says that a mail source passed over a message, and why."""
-    logger.warning("Skipped an unreadable message in %s: %s", path, error)
+# Header lookups ignore case, so these are names rather than literals to mutate.
+_DATE = "Date"
+_FROM = "From"
 
 
-def message_text(message: email.message.Message, path: Path) -> str | None:
-    """The message as RFC822 text, or None, having said so, when a header
-    is too broken to write back out.
+def skip_unreadable(which: str, error: Exception) -> None:
+    """Says that a mail source passed over a message, and why. Only the
+    error's type: its text can quote a whole header.
+    """
+    logger.warning("Skipped an unreadable message (%s): %s", which, type(error).__name__)
+
+
+def message_text(message: email.message.Message) -> str | None:
+    """The message as RFC822 text, or None, having said so, when it can't
+    be written back out.
     """
     try:
         return message.as_string()
-    except email.errors.MessageError as e:
-        skip_unreadable(path, e)
+    # Broken mail raises whatever the stdlib trips over, and one message
+    # mustn't end the run.
+    except Exception as e:  # noqa: BLE001
+        skip_unreadable(f"{message[_DATE]}, {message[_FROM]}", e)
         return None
 
 
@@ -112,6 +119,16 @@ def sender_domain(from_address: str) -> str | None:
 
 
 def extract_envelope(raw: str) -> MailEnvelope:
+    try:
+        return _parse_envelope(raw)
+    except MailFetchError:
+        raise
+    # As in message_text: odd mail raises all sorts, headers included.
+    except Exception as e:
+        raise MailFetchError(f"email can't be decoded: {type(e).__name__}") from e
+
+
+def _parse_envelope(raw: str) -> MailEnvelope:
     # A few mutmut survivors here are equivalent, not gaps (issue #289):
     # `[0]` after any `str.split(sep, n)` is always "everything up to
     # the first occurrence of sep", regardless of what `n` actually is
@@ -135,10 +152,7 @@ def extract_envelope(raw: str) -> MailEnvelope:
     if parsed_date is None:
         raise MailFetchError("email has an unparseable Date header")
 
-    try:
-        body = _extract_body(msg)
-    except LookupError as e:
-        raise MailFetchError(f"email body can't be decoded: {e}") from e
+    body = _extract_body(msg)
     return MailEnvelope(
         from_address=str(msg.get("From", "")),
         subject=str(msg.get("Subject", "")),

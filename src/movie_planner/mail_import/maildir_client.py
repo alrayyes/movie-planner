@@ -61,7 +61,7 @@ class MaildirMailClient:
                 if until is not None and message_date >= until:
                     continue
 
-                text = message_text(message, self._path)
+                text = message_text(message)
                 if text is None:
                     continue
                 yield text

@@ -36,7 +36,7 @@ def write_maildir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[.
     def write(*messages: str) -> Path:
         path = tmp_path / "maildir"
         box = mailbox.Maildir(str(path), create=True)
-        keys = [box.add(message) for message in messages]
+        keys = [box.add(message.encode()) for message in messages]
         box.close()
         monkeypatch.setattr(mailbox.Maildir, "iterkeys", lambda _: reversed(keys))
         return path
@@ -221,15 +221,23 @@ def test_fetch_a_maildir_without_its_subdirectories_names_it(tmp_path: Path) -> 
         list(MaildirMailClient(tmp_path).fetch(["example-chain.com"]))
 
 
+@pytest.mark.parametrize(
+    "broken_header",
+    ["Message-ID: <a\x0cb@example-chain.com>", "Content-Type: text/plain; charset=nope"],
+    ids=["control-character-id", "unknown-charset"],
+)
 def test_fetch_skips_and_names_a_message_it_cannot_read(
-    write_maildir: Callable[..., Path], caplog: pytest.LogCaptureFixture
+    write_maildir: Callable[..., Path], caplog: pytest.LogCaptureFixture, broken_header: str
 ) -> None:
     good = _message(date="Mon, 06 Jul 2026 08:00:00 +0200", subject="Good")
-    path = write_maildir(good, "Message-ID: <a\x0cb@example-chain.com>\n" + good)
+    path = write_maildir(good, f"{broken_header}\n{good}\nPath\u00e9\n")
 
     raw_messages = list(MaildirMailClient(path).fetch(["example-chain.com"]))
 
     assert [extract_envelope(raw).subject for raw in raw_messages] == ["Good"]
-    assert caplog.messages[0].startswith(f"Skipped an unreadable message in {path}: ")
     assert len(caplog.messages) == 1
-    assert not caplog.messages[0].endswith(": None")
+    assert caplog.messages[0].startswith(
+        "Skipped an unreadable message (Mon, 06 Jul 2026 08:00:00 +0200, "
+    )
+    assert "a\x0cb" not in caplog.messages[0]
+    assert caplog.messages[0].endswith("Error")
