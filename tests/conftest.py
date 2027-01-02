@@ -12,4 +12,21 @@ already imported and FORCE_TERMINAL already decided.
 
 import os
 
+import pytest
+
 os.environ.setdefault("_TYPER_FORCE_DISABLE_TERMINAL", "1")
+
+
+@pytest.fixture(autouse=True)
+def _isolated_home(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A test that forgets `--config` must not find the developer's own config
+    or database (#715). Child processes inherit this too.
+    """
+    home = tmp_path_factory.mktemp("home")
+    monkeypatch.setenv("HOME", str(home))
+    for name in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"):
+        monkeypatch.delenv(name, raising=False)
+    for name in [n for n in os.environ if n.startswith(("MOVIE_PLANNER_", "PATHE_MAIL_IMPORT_"))]:
+        monkeypatch.delenv(name)
