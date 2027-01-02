@@ -1,3 +1,4 @@
+import ssl
 from datetime import UTC, datetime
 
 import pytest
@@ -99,19 +100,54 @@ def test_fetch_connects_to_the_configured_host_and_port() -> None:
     assert connect_calls == [("127.0.0.1", 1143)]
 
 
-def test_fetch_opens_a_tls_connection_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+def _default_tls(
+    monkeypatch: pytest.MonkeyPatch, host: str
+) -> tuple[list[tuple[str, int]], ssl.SSLContext]:
     conn = FakeImapConnection(messages={b"1": _RAW})
     opened: list[tuple[str, int]] = []
+    contexts: list[ssl.SSLContext] = []
 
-    def open_tls(host: str, port: int) -> FakeImapConnection:
+    def open_tls(host: str, port: int, *, ssl_context: ssl.SSLContext) -> FakeImapConnection:
         opened.append((host, port))
+        contexts.append(ssl_context)
         return conn
 
     monkeypatch.setattr("imaplib.IMAP4_SSL", open_tls)
-    client = ImapMailClient(host="mail.example.com", port=993, username="me", password="secret")
-
+    client = ImapMailClient(host=host, port=993, username="me", password="secret")
     assert list(client.fetch(["example-chain.com"])) == [_RAW.decode("utf-8")]
-    assert opened == [("mail.example.com", 993)]
+    return opened, contexts[0]
+
+
+@pytest.mark.parametrize("host", ["mail.example.com", "192.0.2.1", "localhost.example.com"])
+def test_fetch_verifies_a_remote_servers_certificate(
+    monkeypatch: pytest.MonkeyPatch, host: str
+) -> None:
+    opened, context = _default_tls(monkeypatch, host)
+
+    assert opened == [(host, 993)]
+    assert context.verify_mode is ssl.CERT_REQUIRED
+    assert context.check_hostname is True
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "127.1.2.3", "::1", "localhost", "LocalHost"])
+def test_fetch_accepts_a_self_signed_certificate_on_this_machine(
+    monkeypatch: pytest.MonkeyPatch, host: str
+) -> None:
+    _, context = _default_tls(monkeypatch, host)
+
+    assert context.verify_mode is ssl.CERT_NONE
+
+
+def test_fetch_stops_on_a_bad_certificate_before_sending_the_password() -> None:
+    def refuse(host: str, port: int) -> FakeImapConnection:
+        raise ssl.SSLCertVerificationError("self-signed certificate")
+
+    client = ImapMailClient(
+        host="mail.example.com", port=993, username="me", password="secret", connect=refuse
+    )
+
+    with pytest.raises(MailFetchError, match="could not connect to mail.example.com"):
+        list(client.fetch(["example-chain.com"]))
 
 
 def test_fetch_logs_in_with_the_configured_credentials() -> None:
