@@ -665,3 +665,17 @@ def test_rejects_a_long_mail_that_is_not_a_booking_quickly(filler: str) -> None:
         parse_pathe_email(body)
 
     assert monotonic() - started < 1
+
+
+def test_parses_a_ticket_for_tuschinski_with_a_lettered_row() -> None:
+    body = (
+        "Booking number\nN°AB12C34\nScan the QR code at the cinema. Enjoy.\n"
+        "Example Film\nOriginal Version\n"
+        "Saturday 26/09/26,\n14:30 Expected to end at 16:30\nAdd to calendar\n"
+        "Koninklijk Theater Tuschinski\nAuditorium 1 -\nRow M1 Seat 5\n"
+    )
+
+    booking = parse_pathe_email(body)
+
+    assert booking.cinema == "Koninklijk Theater Tuschinski"
+    assert (booking.row, booking.seat) == ("M1", "5")

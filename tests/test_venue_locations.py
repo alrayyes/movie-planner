@@ -175,3 +175,7 @@ def test_every_known_venue_location_has_a_canonical_name_that_is_itself_a_key() 
         assert location.canonical_name in KNOWN_VENUE_LOCATIONS, (
             f"{name!r}'s canonical_name {location.canonical_name!r} isn't itself a known name"
         )
+
+
+def test_tuschinskis_ticket_name_is_the_same_venue() -> None:
+    assert KNOWN_VENUE_LOCATIONS["Koninklijk Theater Tuschinski"].canonical_name == "Tuschinski"
