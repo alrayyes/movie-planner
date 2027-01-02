@@ -164,7 +164,8 @@ either.
     something else.
   - **`X-IMPORTER`**/**`X-IMPORTER-VERSION`** — debugging provenance: which
     movie-planner command performed this push (`log`, `import:csv`,
-    `import:json`, `from-pathe-email`, `sync-retry`, `sync-refresh`, `update`)
+    `import:json`, `from-pathe-email`, `sync-retry`, `sync-refresh`, `sync-push`,
+    `update`)
     and which version of the tool did it, read from the installed package at
     push time. Same "omit, never guess" rule as everything else here - a caller
     that doesn't pass an importer label (a test using `CalendarSync` directly,
