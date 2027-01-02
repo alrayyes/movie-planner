@@ -1031,6 +1031,14 @@ class Store:
         ).fetchone()
         return _row_to_entry(row) if row else None
 
+    def backup(self, target: Path) -> None:
+        """Writes a consistent copy of the whole database to `target`."""
+        copy = sqlite3.connect(target)
+        try:
+            self._conn.backup(copy)
+        finally:
+            copy.close()
+
     def delete_entry(self, entry_id: int) -> None:
         # Fetched first so there's still a title to record once the row is
         # gone (issue #276) - also gives the "no entry with id" error for

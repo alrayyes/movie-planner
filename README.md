@@ -141,6 +141,7 @@ uv run movie-planner sync refresh --from 2026-01-01 --to 2026-01-31
 uv run movie-planner sync refresh --date 2026-01-15
 uv run movie-planner sync refresh --force --date 2026-01-15
 uv run movie-planner sync pull
+uv run movie-planner sync pull --overwrite
 ```
 
 See [`docs/usage.md`](docs/usage.md) for what each of these does in detail:
