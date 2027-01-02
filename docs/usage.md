@@ -229,6 +229,11 @@ so their events are deleted and added afresh. An entry with no event gets
 one, and an event with no entry is deleted, unless something couldn't be
 added, in which case nothing is deleted.
 
+Events another app made can have a shape the tool can't read, such as a
+changed occurrence of a repeating one. `sync pull` and `sync push
+--overwrite` name them and carry on. An overwrite never deletes such an
+event, or an entry with the same UID or title as one.
+
 An updated event takes the store's values, so a director, seat or time the
 store lacks comes off it. Notes and other things only the web app writes
 stay, as do other apps' properties. The calendar is copied to a file ending

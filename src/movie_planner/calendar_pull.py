@@ -353,19 +353,59 @@ def _link_by_date_and_title(
     }
 
 
+@dataclass(frozen=True)
+class UnreadableEvent:
+    """An event `parse_event` can't take, usually one another app wrote."""
+
+    text: str
+    uid: str | None
+    # Every title in it: a changed occurrence can have its own.
+    titles: tuple[str, ...]
+
+    @property
+    def name(self) -> str:
+        return next(iter(self.titles), None) or self.uid or "unknown"
+
+
+def _unreadable(ical_text: str) -> UnreadableEvent:
+    try:
+        vevents = icalendar.Calendar.from_ical(ical_text).walk("VEVENT")
+    except ValueError:
+        vevents = []
+    uids = [str(v["uid"]) for v in vevents if "uid" in v]
+    titles = tuple(str(v["summary"]) for v in vevents if "summary" in v)
+    return UnreadableEvent(text=ical_text, uid=next(iter(uids), None), titles=titles)
+
+
+def read_events(ical_texts: list[str]) -> tuple[list[ParsedEvent], list[UnreadableEvent]]:
+    """One odd event must not stop the others from being read."""
+    parsed: list[ParsedEvent] = []
+    unreadable: list[UnreadableEvent] = []
+    for text in ical_texts:
+        try:
+            parsed.append(parse_event(text))
+        except Exception:  # noqa: BLE001 - whatever it is, it's only this event
+            unreadable.append(_unreadable(text))
+    return parsed, unreadable
+
+
 def detect_candidates(store: Store, ical_texts: list[str]) -> list[Candidate]:
     """Reads every event's UID and compares it against the local store's
     entries by `caldav_uid` - see spec.md's three detection
     requirements. What no UID joins is linked by date and title. Read-only: nothing here writes to the store, so
     running `sync pull` to see what it would do is always safe.
     """
-    parsed_events = [parse_event(text) for text in ical_texts]
+    parsed_events, unreadable = read_events(ical_texts)
+    unreadable_uids = {e.uid for e in unreadable if e.uid is not None}
+    # Without a UID there's no telling whose event it is.
+    anonymous = any(e.uid is None for e in unreadable)
     events_by_uid = {p.uid: p for p in parsed_events}
     entries = store.list_entries()
     synced_entries_by_uid = {e.caldav_uid: e for e in entries if e.caldav_uid is not None}
 
     links = _link_by_date_and_title(
-        [e for e in entries if e.caldav_uid not in events_by_uid],
+        # An entry whose own event is only unreadable mustn't move to another.
+        [e for e in entries if e.caldav_uid not in events_by_uid.keys() | unreadable_uids],
         [p for p in parsed_events if p.uid not in synced_entries_by_uid],
     )
     linked_uids = {p.uid for p in links.values()}
@@ -385,7 +425,8 @@ def detect_candidates(store: Store, ical_texts: list[str]) -> list[Candidate]:
             continue
         parsed = events_by_uid.get(entry.caldav_uid)
         if parsed is None:
-            candidates.append(RemovedCandidate(entry=entry))
+            if not anonymous and entry.caldav_uid not in unreadable_uids:
+                candidates.append(RemovedCandidate(entry=entry))
             continue
         diffs = _diff_entry(entry, parsed, _venue_name_for_entry(store, entry))
         if diffs:

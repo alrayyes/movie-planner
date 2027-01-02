@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 import icalendar
 import pytest
-from fakes import FakeCalendar
+from fakes import FakeCalendar, FakeEvent
 from fixtures import PATHE_BOOKING_REF, PATHE_EMAIL_PLAIN
 from typer.testing import CliRunner, Result
 
@@ -3937,7 +3937,9 @@ def test_sync_pull_approved_changed_candidate_updates_the_entry(
     )
     calendar.events_by_uid[uid].data = ical
 
-    result = runner.invoke(app, ["--config", str(config_path), "sync", "pull"], input="y\n")
+    result = runner.invoke(
+        app, ["--config", str(config_path), "sync", "pull"], input="y\nnetflix\n"
+    )
 
     assert result.exit_code == 0, result.output
     assert "Apply this change to the local store? [y/N]: y\n" in result.output
@@ -3996,7 +3998,9 @@ def test_sync_pull_approved_changed_candidate_persists_every_parsed_field(
     )
     calendar.events_by_uid[uid].data = ical
 
-    result = runner.invoke(app, ["--config", str(config_path), "sync", "pull"], input="y\n")
+    result = runner.invoke(
+        app, ["--config", str(config_path), "sync", "pull"], input="y\nnetflix\n"
+    )
 
     assert result.exit_code == 0, result.output
     store = _store(config_path)
@@ -4130,7 +4134,9 @@ def test_sync_pull_approved_removed_candidate_deletes_the_entry(
     store.close()
     del calendar.events_by_uid[uid]
 
-    result = runner.invoke(app, ["--config", str(config_path), "sync", "pull"], input="y\n")
+    result = runner.invoke(
+        app, ["--config", str(config_path), "sync", "pull"], input="y\nnetflix\n"
+    )
 
     assert result.exit_code == 0, result.output
     assert f"Removed entry {entry.id}: 'Dune' ({entry.date}) - no longer on the calendar" in (
@@ -4969,7 +4975,6 @@ def test_fetch_tmdb_details_or_warn_skips_without_a_tmdb_api_key(
 
 
 def _calendar_with_events(calendar: FakeCalendar, *uids: str) -> None:
-    from fakes import FakeEvent
 
     for uid in uids:
         calendar.events_by_uid[uid] = FakeEvent(data=uid)
@@ -5722,7 +5727,9 @@ def test_sync_pull_accepting_a_linked_event_only_changes_the_uid(
         )
     )
 
-    result = runner.invoke(app, ["--config", str(config_path), "sync", "pull"], input="y\n")
+    result = runner.invoke(
+        app, ["--config", str(config_path), "sync", "pull"], input="y\nnetflix\n"
+    )
 
     assert result.exit_code == 0, result.output
     assert f"Entry {entry.id}: 'Arrival' (2026-02-01) is on the calendar under a new UID" in (
@@ -6138,3 +6145,208 @@ def test_sync_push_overwrite_keeps_the_calendar_copy_private(
 
     (copy,) = tmp_path.glob("calendar-*.ics")
     assert copy.stat().st_mode & 0o777 == 0o600
+
+
+def _odd_event(kind: str, uid: str, title: str) -> str:
+    """An event some other app wrote, in a shape this CLI never does."""
+    head = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//other//EN\r\n"
+    event = f"BEGIN:VEVENT\r\nUID:{uid}\r\nSUMMARY:{title}\r\nDTSTAMP:20260101T000000Z\r\n"
+    bodies = {
+        "all-day": f"{event}DTSTART;VALUE=DATE:20260301\r\n"
+        "DTEND;VALUE=DATE:20260302\r\nEND:VEVENT\r\n",
+        "recurring": f"{event}DTSTART:20260301T100000\r\nRRULE:FREQ=WEEKLY;COUNT=2\r\n"
+        f"END:VEVENT\r\n{event}RECURRENCE-ID:20260308T100000\r\n"
+        "DTSTART:20260308T110000\r\nEND:VEVENT\r\n",
+        "no-title": f"BEGIN:VEVENT\r\nUID:{uid}\r\nDTSTAMP:20260101T000000Z\r\n"
+        "DTSTART;VALUE=DATE:20260301\r\nEND:VEVENT\r\n",
+    }
+    return f"{head}{bodies[kind]}END:VCALENDAR\r\n"
+
+
+@pytest.mark.parametrize(
+    ("kind", "name"), [("all-day", "Birthday"), ("recurring", "Birthday"), ("no-title", "odd")]
+)
+def test_sync_pull_names_an_unreadable_event_and_offers_the_rest(
+    config_path: Path, calendar: FakeCalendar, kind: str, name: str
+) -> None:
+    calendar.add_event(_odd_event(kind, "odd", "Birthday"))
+    calendar.add_event(_event_ics("added", "Heat"))
+
+    result = runner.invoke(
+        app, ["--config", str(config_path), "sync", "pull"], input="y\nnetflix\n"
+    )
+
+    assert result.exit_code == 0, result.output
+    assert f"Skipping an event that can't be read: {name}" in result.output
+    store = _store(config_path)
+    assert [e.title for e in store.list_entries()] == ["Heat"]
+    store.close()
+
+
+def _store_with_entries(config_path: Path, *entries: tuple[str, str]) -> None:
+    store = _store(config_path)
+    medium = store.get_or_create_medium("netflix", is_physical_place=False)
+    for title, uid in entries:
+        entry = store.create_entry(title=title, date=date(2026, 3, 1), medium_id=medium.id)
+        store.update_entry(entry.id, caldav_uid=uid)
+    store.close()
+
+
+def test_sync_pull_overwrite_keeps_entries_whose_event_cannot_be_read(
+    config_path: Path, calendar: FakeCalendar
+) -> None:
+    _store_with_entries(
+        config_path, ("By uid", "odd"), ("Birthday", "stale"), ("Really gone", "gone")
+    )
+    calendar.add_event(_odd_event("all-day", "odd", "Birthday"))
+    calendar.add_event(_event_ics("added", "Heat"))
+
+    result = runner.invoke(
+        app, ["--config", str(config_path), "sync", "pull", "--overwrite", "--yes"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "Skipping an event that can't be read: Birthday" in result.output
+    store = _store(config_path)
+    assert sorted(e.title for e in store.list_entries()) == ["Birthday", "By uid", "Heat"]
+    store.close()
+
+
+def test_sync_pull_overwrite_deletes_nothing_for_an_event_without_a_uid(
+    config_path: Path, calendar: FakeCalendar
+) -> None:
+    _store_with_entries(config_path, ("Really gone", "gone"))
+    calendar.add_event(_event_ics("added", "Heat"))
+
+    calendar.events_by_uid["broken"] = FakeEvent(data="not a calendar")
+
+    result = runner.invoke(
+        app, ["--config", str(config_path), "sync", "pull", "--overwrite", "--yes"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "Skipping an event that can't be read: unknown" in result.output
+    store = _store(config_path)
+    assert sorted(e.title for e in store.list_entries()) == ["Heat", "Really gone"]
+    store.close()
+
+
+def test_sync_pull_overwrite_refuses_when_no_event_can_be_read(
+    config_path: Path, calendar: FakeCalendar
+) -> None:
+    _store_with_entries(config_path, ("Really gone", "gone"))
+    calendar.add_event(_odd_event("all-day", "odd", "Birthday"))
+
+    result = runner.invoke(
+        app, ["--config", str(config_path), "sync", "pull", "--overwrite", "--yes"]
+    )
+
+    assert result.exit_code == 1
+    assert "The calendar has no events that can be read" in result.output
+    store = _store(config_path)
+    assert len(store.list_entries()) == 1
+    store.close()
+
+
+def test_sync_push_overwrite_leaves_unreadable_events_alone(
+    config_path: Path, calendar: FakeCalendar
+) -> None:
+    _store_with_entries(config_path, ("Has odd event", "odd"), ("Mine", "mine"))
+    calendar.add_event(_odd_event("all-day", "odd", "Birthday"))
+    calendar.add_event(_odd_event("recurring", "other", "Standup"))
+    calendar.add_event(_event_ics("mine", "Mine"))
+    before = {uid: calendar.events_by_uid[uid].data for uid in ("odd", "other")}
+
+    result = runner.invoke(
+        app, ["--config", str(config_path), "sync", "push", "--overwrite", "--yes"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "Skipping an event that can't be read: Standup" in result.output
+    assert "0 to add, 1 to update, 0 to delete" in result.output
+    for uid, data in before.items():
+        event = calendar.events_by_uid[uid]
+        assert (event.data, event.deleted) == (data, False)
+
+
+def _junk_event() -> FakeEvent:
+
+    return FakeEvent(data="not a calendar")
+
+
+def _store_with_unpushed(config_path: Path, title: str) -> None:
+    store = _store(config_path)
+    medium = store.get_or_create_medium("netflix", is_physical_place=False)
+    store.create_entry(title=title, date=date(2026, 2, 1), medium_id=medium.id)
+    store.close()
+
+
+def test_sync_push_overwrite_keeps_unpushed_entries_beside_an_event_without_a_uid(
+    config_path: Path, calendar: FakeCalendar
+) -> None:
+    _store_with_unpushed(config_path, "Arrival")
+    calendar.add_event(_event_ics("theirs", "Arrival"))
+    calendar.events_by_uid["junk"] = _junk_event()
+
+    result = runner.invoke(
+        app, ["--config", str(config_path), "sync", "push", "--overwrite", "--yes"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "0 to add, 1 to update, 0 to delete" in result.output
+    assert calendar.events_by_uid["theirs"].deleted is False
+
+
+@pytest.mark.parametrize("direction", ["pull", "push"])
+def test_sync_overwrite_leaves_an_entry_whose_own_event_cannot_be_read(
+    config_path: Path, calendar: FakeCalendar, direction: str
+) -> None:
+    _store_with_entries(config_path, ("Arrival", "odd"))
+    calendar.add_event(_odd_event("all-day", "odd", "Arrival"))
+    twin = _event_ics("twin", "Arrival").replace("20260201", "20260301")
+    calendar.add_event(twin)
+    calendar.add_event(_event_ics("added", "Heat"))
+
+    result = runner.invoke(
+        app, ["--config", str(config_path), "sync", direction, "--overwrite", "--yes"]
+    )
+
+    assert result.exit_code == 0, result.output
+    store = _store(config_path)
+    # A pull adds the twin as its own entry; the skipped one keeps its event.
+    arrivals = [e.caldav_uid for e in store.list_entries() if e.title == "Arrival"]
+    assert sorted(arrivals, key=str) == (["odd", "twin"] if direction == "pull" else ["odd"])
+    store.close()
+    assert calendar.events_by_uid["twin"].deleted is False
+
+
+def test_sync_pull_overwrite_reads_every_title_of_an_unreadable_event(
+    config_path: Path, calendar: FakeCalendar
+) -> None:
+    _store_with_entries(config_path, ("Series", "stale"))
+    head, override = _odd_event("recurring", "odd", "Series").split("END:VEVENT\r\n", 1)
+    override = override.replace("SUMMARY:Series", "SUMMARY:Moved").replace("END:VCALENDAR\r\n", "")
+    begin = head.index("BEGIN:VEVENT")
+    calendar.add_event(f"{head[:begin]}{override}{head[begin:]}END:VEVENT\r\nEND:VCALENDAR\r\n")
+    calendar.add_event(_event_ics("added", "Heat"))
+
+    result = runner.invoke(
+        app, ["--config", str(config_path), "sync", "pull", "--overwrite", "--yes"]
+    )
+
+    assert result.exit_code == 0, result.output
+    store = _store(config_path)
+    assert sorted(e.title for e in store.list_entries()) == ["Heat", "Series"]
+    store.close()
+
+
+def test_sync_pull_does_not_call_entries_removed_beside_an_event_without_a_uid(
+    config_path: Path, calendar: FakeCalendar
+) -> None:
+    _store_with_entries(config_path, ("Maybe there", "lost"))
+    calendar.events_by_uid["junk"] = _junk_event()
+
+    result = runner.invoke(app, ["--config", str(config_path), "sync", "pull"])
+
+    assert result.exit_code == 0, result.output
+    assert "Maybe there" not in result.output
