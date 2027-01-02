@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.41.7](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.41.6...movie-planner-v1.41.7) (2027-01-02)
+
+
+### Bug Fixes
+
+* skip and name mail that can't be read ([#695](https://github.com/alrayyes/movie-planner/issues/695)) ([0f68daf](https://github.com/alrayyes/movie-planner/commit/0f68daf00b9a53f1e21499e385a348627d4ae5df))
+
 ## [1.41.6](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.41.5...movie-planner-v1.41.6) (2027-01-02)
 
 
