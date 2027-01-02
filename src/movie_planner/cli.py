@@ -2393,6 +2393,8 @@ def _default_medium(store: Store, parsed: ParsedEvent) -> Medium:
 def _copy_database(store: Store, db_path: Path) -> Path:
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     target = db_path.with_name(f"{db_path.name}.{stamp}.bak")
+    # It holds booking references, so nobody else gets to read it.
+    target.touch(mode=0o600)
     store.backup(target)
     return target
 

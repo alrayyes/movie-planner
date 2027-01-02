@@ -5934,3 +5934,15 @@ def test_sync_pull_yes_needs_overwrite(config_path: Path, calendar: FakeCalendar
     result = runner.invoke(app, ["--config", str(config_path), "sync", "pull", "--yes"])
 
     assert result.exit_code == 2
+
+
+def test_sync_pull_overwrite_keeps_the_database_copy_private(
+    config_path: Path, calendar: FakeCalendar, tmp_path: Path
+) -> None:
+    _store_with_a_change_a_link_and_two_orphans(config_path)
+    _add_overwrite_events(calendar)
+
+    _pull_overwrite(config_path, "--yes")
+
+    (backup,) = tmp_path.glob("movies.db.*.bak")
+    assert backup.stat().st_mode & 0o777 == 0o600

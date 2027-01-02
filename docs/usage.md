@@ -219,7 +219,7 @@ question. An entry with no event on the calendar is deleted, including one
 that was never pushed. A new entry gets the medium `cinema` if its event
 names a venue and `unknown` otherwise. The database is copied next to
 itself first and the path of the copy is printed. A calendar with no events
-is refused.
+is refused. To undo, move the copy back over the database.
 
 ## `export`
 
