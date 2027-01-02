@@ -8,10 +8,9 @@ no separate mbox copy needs this instead.
 import mailbox
 from collections.abc import Iterable, Sequence
 from datetime import datetime
-from email.utils import parsedate_to_datetime
 from pathlib import Path
 
-from movie_planner.mail_import.envelope import MailFetchError, sender_domain
+from movie_planner.mail_import.envelope import MailFetchError, sender_domain, sent_at
 
 # mutmut leaves these alone: header names ignore case, so it would only
 # report changes no test can see.
@@ -42,21 +41,21 @@ class MaildirMailClient:
             create=False,  # pragma: no mutate
         )
 
-        for message in box:
-            domain = sender_domain(str(message[_FROM]))  # pragma: no mutate
-            if domain not in wanted:
-                continue
+        # A message is only read as the loop reaches it.
+        try:
+            for message in box:
+                domain = sender_domain(str(message[_FROM]))  # pragma: no mutate
+                if domain not in wanted:
+                    continue
 
-            date_header = message[_DATE]
-            if date_header is None:
-                continue
-            try:
-                message_date = parsedate_to_datetime(str(date_header))
-            except ValueError:
-                continue
-            if since is not None and message_date < since:
-                continue
-            if until is not None and message_date >= until:
-                continue
+                message_date = sent_at(message[_DATE])
+                if message_date is None:
+                    continue
+                if since is not None and message_date < since:
+                    continue
+                if until is not None and message_date >= until:
+                    continue
 
-            yield message.as_string()
+                yield message.as_string()
+        except OSError as e:
+            raise MailFetchError(f"could not read Maildir directory {self._path}: {e}") from e

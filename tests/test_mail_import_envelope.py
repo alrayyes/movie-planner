@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from email.message import EmailMessage
 
 import pytest
@@ -14,6 +14,7 @@ from movie_planner.mail_import.envelope import (
     MailFetchError,
     extract_envelope,
     sender_domain,
+    sent_at,
 )
 
 _RAW_EMAIL = (
@@ -262,3 +263,7 @@ def test_extract_envelope_converts_a_single_part_html_mail_to_text() -> None:
     msg.set_content("<html><body><p>Zaal 1</p></body></html>", subtype="html")
 
     assert extract_envelope(msg.as_string()).body == "Zaal 1"
+
+
+def test_sent_at_keeps_the_zone_a_date_names() -> None:
+    assert sent_at("Mon, 06 Jul 2026 08:00:00 +0200") == datetime(2026, 7, 6, 6, 0, tzinfo=UTC)

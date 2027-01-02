@@ -7,10 +7,9 @@ against a real Thunderbird file). No network, no credentials.
 import mailbox
 from collections.abc import Iterable, Sequence
 from datetime import datetime
-from email.utils import parsedate_to_datetime
 from pathlib import Path
 
-from movie_planner.mail_import.envelope import MailFetchError, sender_domain
+from movie_planner.mail_import.envelope import MailFetchError, sender_domain, sent_at
 
 # mutmut leaves these alone: header names ignore case, so it would only
 # report changes no test can see.
@@ -65,12 +64,8 @@ class MboxMailClient:
                 if domain not in wanted:
                     continue
 
-                date_header = message[_DATE]
-                if date_header is None:
-                    continue
-                try:
-                    message_date = parsedate_to_datetime(str(date_header))
-                except ValueError:
+                message_date = sent_at(message[_DATE])
+                if message_date is None:
                     continue
                 if since is not None and message_date < since:
                     continue
@@ -83,7 +78,7 @@ class MboxMailClient:
                 # a message with none is never skipped for "already seen".
                 message_id = message[_MESSAGE_ID]
                 if message_id is not None:
-                    if message_id in seen_message_ids:
+                    if str(message_id) in seen_message_ids:
                         continue
                     seen_message_ids.add(str(message_id))
 
