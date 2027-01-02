@@ -382,6 +382,17 @@ class PurgeResult:
     failed: int
 
 
+def combine_events(ical_texts: list[str]) -> bytes:
+    """One calendar file holding every event, for a copy to restore from."""
+    combined = icalendar.Calendar()
+    combined.add("version", "2.0")
+    combined.add("prodid", "-//movie-planner//backup//EN")
+    for text in ical_texts:
+        for component in icalendar.Calendar.from_ical(text).subcomponents:
+            combined.add_component(component)
+    return cast(bytes, combined.to_ical())
+
+
 class CalendarClient:
     def __init__(self, calendar: _CalDAVCalendar) -> None:
         self._calendar = calendar

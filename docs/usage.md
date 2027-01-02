@@ -221,6 +221,15 @@ names a venue and `unknown` otherwise. The database is copied next to
 itself first and the path of the copy is printed. A calendar with no events
 is refused. To undo, move the copy back over the database.
 
+`sync push --overwrite` does the reverse. It says how many events it'll add,
+update and delete, and asks once; `--yes` skips the question. An entry's
+event is updated in place, found by its UID or else by date and title. An
+entry with no event gets one, and an event with no entry is deleted. Values
+the web app added that your store never held stay on an updated event, as do
+other apps' properties. The calendar is copied to an `.ics` file next to the
+database first and its path is printed. An empty store is refused. No OMDb or
+TMDb request is made.
+
 ## `export`
 
 `export` writes your entries as the JSON array `import` reads, the same rows

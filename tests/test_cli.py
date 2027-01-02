@@ -5946,3 +5946,158 @@ def test_sync_pull_overwrite_keeps_the_database_copy_private(
 
     (backup,) = tmp_path.glob("movies.db.*.bak")
     assert backup.stat().st_mode & 0o777 == 0o600
+
+
+def _push_overwrite(config_path: Path, *args: str, answer: str | None = None) -> Result:
+    return runner.invoke(
+        app, ["--config", str(config_path), "sync", "push", "--overwrite", *args], input=answer
+    )
+
+
+def _events(calendar: FakeCalendar) -> dict[str, icalendar.cal.Component]:
+    found = (
+        icalendar.Calendar.from_ical(e.data).walk("VEVENT")[0]
+        for e in calendar.events()
+        if not e.deleted
+    )
+    return {str(v["SUMMARY"]): v for v in found}
+
+
+def _store_and_calendar_that_differ(config_path: Path, calendar: FakeCalendar) -> None:
+    store = _store(config_path)
+    medium = store.get_or_create_medium("netflix", is_physical_place=False)
+    for title, uid in [
+        ("Dune", "matched"),
+        ("Arrival", "stale"),
+        ("Heat", None),
+    ]:
+        entry = store.create_entry(title=title, date=date(2026, 2, 1), medium_id=medium.id)
+        if uid:
+            store.update_entry(entry.id, caldav_uid=uid)
+    store.close()
+    calendar.add_event(_event_ics("matched", "Stale title"))
+    # The same viewing as "Arrival" under a UID the store doesn't know.
+    calendar.add_event(
+        build_vevent(
+            uid="other-uid",
+            title="Arrival",
+            entry_date=date(2026, 2, 1),
+            start_time=None,
+            end_time=None,
+            venue=None,
+            extra_properties={"X-SOMEONE-ELSE": "stays"},
+        )
+    )
+    calendar.add_event(_event_ics("orphan", "Gone from store"))
+
+
+def test_sync_push_overwrite_asks_once_and_matches_the_store(
+    config_path: Path, calendar: FakeCalendar, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _store_and_calendar_that_differ(config_path, calendar)
+
+    def _no_lookups(*args: object, **kwargs: object) -> None:
+        raise AssertionError("no OMDb or TMDb request may be made")
+
+    monkeypatch.setattr(httpx.Client, "send", _no_lookups)
+
+    result = _push_overwrite(config_path, answer="y\n")
+
+    assert result.exit_code == 0, result.output
+    assert "Overwrite the calendar: 1 to add, 2 to update, 1 to delete." in result.output
+    assert result.output.count("[y/N]") == 1
+    assert "Added 1, updated 2, deleted 1." in result.output
+    events = _events(calendar)
+    assert sorted(events) == ["Arrival", "Dune", "Heat"]
+    assert str(events["Dune"]["UID"]) == "matched"
+    assert str(events["Arrival"]["UID"]) == "other-uid"
+    assert str(events["Arrival"]["X-SOMEONE-ELSE"]) == "stays"
+    assert str(events["Arrival"]["X-IMPORTER"]) == "sync-push"
+    store = _store(config_path)
+    uids = {e.title: e.caldav_uid for e in store.list_entries()}
+    store.close()
+    assert uids == {title: str(v["UID"]) for title, v in events.items()}
+
+
+def test_sync_push_overwrite_copies_the_calendar_first(
+    config_path: Path, calendar: FakeCalendar, tmp_path: Path
+) -> None:
+    _store_and_calendar_that_differ(config_path, calendar)
+
+    result = _push_overwrite(config_path, "--yes")
+
+    assert result.exit_code == 0, result.output
+    assert "[y/N]" not in result.output
+    (copy,) = tmp_path.glob("calendar-*.ics")
+    assert f"Calendar copied to {copy}" in result.output.replace("\n", "")
+    saved = icalendar.Calendar.from_ical(copy.read_bytes()).walk("VEVENT")
+    assert sorted(str(v["SUMMARY"]) for v in saved) == [
+        "Arrival",
+        "Gone from store",
+        "Stale title",
+    ]
+
+
+def test_sync_push_overwrite_declined_writes_nothing(
+    config_path: Path, calendar: FakeCalendar, tmp_path: Path
+) -> None:
+    _store_and_calendar_that_differ(config_path, calendar)
+    before = [e.data for e in calendar.events()]
+    store = _store(config_path)
+    entries = store.list_entries()
+    store.close()
+
+    result = _push_overwrite(config_path, answer="n\n")
+
+    assert "Nothing was changed." in result.output
+    assert [e.data for e in calendar.events()] == before
+    assert list(tmp_path.glob("*.ics")) == []
+    store = _store(config_path)
+    assert store.list_entries() == entries
+    store.close()
+
+
+def test_sync_push_overwrite_refuses_an_empty_store(
+    config_path: Path, calendar: FakeCalendar
+) -> None:
+    calendar.add_event(_event_ics("a", "Dune"))
+
+    result = _push_overwrite(config_path, "--yes")
+
+    assert result.exit_code == 1
+    assert "The local store has no entries" in result.output
+    assert len(calendar.events()) == 1
+
+
+def test_sync_push_overwrite_reports_what_failed(
+    config_path: Path, calendar: FakeCalendar, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _store_and_calendar_that_differ(config_path, calendar)
+
+    def _refuse(self: CalendarClient, ical_text: str) -> None:
+        raise ConnectionError("simulated failure")
+
+    monkeypatch.setattr(CalendarClient, "create_event", _refuse)
+
+    result = _push_overwrite(config_path, "--yes")
+
+    assert result.exit_code == 1
+    assert "Added 0, updated 2, deleted 1." in result.output
+    assert "1 failed" in result.output
+
+
+def test_sync_push_needs_overwrite(config_path: Path, calendar: FakeCalendar) -> None:
+    result = runner.invoke(app, ["--config", str(config_path), "sync", "push"])
+
+    assert result.exit_code == 2
+
+
+def test_sync_push_overwrite_keeps_the_calendar_copy_private(
+    config_path: Path, calendar: FakeCalendar, tmp_path: Path
+) -> None:
+    _store_and_calendar_that_differ(config_path, calendar)
+
+    _push_overwrite(config_path, "--yes")
+
+    (copy,) = tmp_path.glob("calendar-*.ics")
+    assert copy.stat().st_mode & 0o777 == 0o600

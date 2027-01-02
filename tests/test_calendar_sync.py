@@ -17,6 +17,7 @@ from movie_planner.calendar_sync import (
     _web_values,
     build_description,
     build_vevent,
+    combine_events,
 )
 from movie_planner.store import Entry, Store
 from movie_planner.user_agent import USER_AGENT_HEADER
@@ -2074,3 +2075,23 @@ def test_push_update_removes_a_detail_cleared_from_the_venue(
     assert str(event["location"]) == expected
     kept = set(list(_LOCATION_BLOCK)[1:]) - {gone}
     assert kept <= set(event)
+
+
+def test_combine_events_makes_one_calendar_holding_every_event() -> None:
+    texts = [
+        build_vevent(
+            uid=uid,
+            title=title,
+            entry_date=date(2026, 1, 2),
+            start_time=None,
+            end_time=None,
+            venue=None,
+        )
+        for uid, title in [("a", "Tron"), ("b", "Heat")]
+    ]
+
+    combined = icalendar.Calendar.from_ical(combine_events(texts))
+
+    assert str(combined["VERSION"]) == "2.0"
+    assert str(combined["PRODID"]) == "-//movie-planner//backup//EN"
+    assert [str(e["SUMMARY"]) for e in combined.walk("VEVENT")] == ["Tron", "Heat"]

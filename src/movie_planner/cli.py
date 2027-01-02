@@ -32,7 +32,7 @@ from movie_planner.calendar_pull import (
     detect_candidates,
     parse_event,
 )
-from movie_planner.calendar_sync import CalendarClient, CalendarSync
+from movie_planner.calendar_sync import CalendarClient, CalendarSync, combine_events
 from movie_planner.display import (
     detect_terminal_image_protocol,
     entry_to_json,
@@ -476,10 +476,11 @@ def _push_new_or_warn(
     *,
     importer: str,
     screening_details: str | None = None,
+    client: CalendarClient | None = None,
 ) -> Entry:
     venue = _venue_for_entry(store, entry)
     try:
-        client = _connect_calendar(cfg)
+        client = client if client is not None else _connect_calendar(cfg)
         return CalendarSync(store, client).push_new(
             entry,
             venue=_venue_location(venue),
@@ -2481,6 +2482,90 @@ def sync_pull(
             if _handle_candidate(store, candidate):
                 approved += 1
         typer.echo(f"Applied {approved} of {len(candidates)} candidates.")
+    finally:
+        store.close()
+
+
+def _overwrite_calendar(cfg: config_module.Config, store: Store, *, yes: bool) -> None:
+    """Makes the calendar match the local store, after one question."""
+    entries = store.list_entries()
+    if not entries:
+        # A wrong database path must not delete every event.
+        typer.echo("The local store has no entries, so nothing was changed.", err=True)
+        raise typer.Exit(1)
+    client = _connect_calendar(cfg)
+    texts = client.list_events()
+    uids = {parse_event(text).uid for text in texts}
+    links = {
+        c.entry.id: c.uid for c in detect_candidates(store, texts) if isinstance(c, LinkCandidate)
+    }
+    matched = [e for e in entries if e.id in links or e.caldav_uid in uids]
+    missing = [e for e in entries if e.id not in links and e.caldav_uid not in uids]
+    orphans = sorted(uids - {links.get(e.id, e.caldav_uid) for e in matched})
+
+    typer.echo(
+        f"Overwrite the calendar: {len(missing)} to add, {len(matched)} to update, "
+        f"{len(orphans)} to delete."
+    )
+    if not yes and not typer.confirm("Continue?"):
+        typer.echo("Nothing was changed.")
+        return
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    copy = cfg.db_path.with_name(f"calendar-{stamp}.ics")
+    copy.touch(mode=0o600)
+    copy.write_bytes(combine_events(texts))
+    typer.echo(f"Calendar copied to {copy}")
+
+    updated = added = deleted = 0
+    for entry in matched:
+        if entry.id in links:
+            entry = store.update_entry(entry.id, caldav_uid=links[entry.id])
+        updated += _push_update_or_warn(cfg, store, entry, importer="sync-push", client=client)
+    for entry in missing:
+        pushed = _push_new_or_warn(
+            cfg,
+            store,
+            dataclasses.replace(entry, caldav_uid=None),
+            importer="sync-push",
+            client=client,
+        )
+        added += pushed.caldav_uid is not None
+    for uid in orphans:
+        try:
+            client.delete_event(uid)
+        except Exception as e:  # noqa: BLE001 - one event must not stop the rest
+            typer.secho(f"Warning: could not delete event {uid}: {e}", fg=typer.colors.YELLOW)
+        else:
+            deleted += 1
+    typer.echo(f"Added {added}, updated {updated}, deleted {deleted}.")
+    failed = len(matched) + len(missing) + len(orphans) - updated - added - deleted
+    if failed:
+        typer.echo(f"{failed} failed. Run it again to finish.", err=True)
+        raise typer.Exit(1)
+
+
+@sync_app.command("push")
+def sync_push(
+    ctx: typer.Context,
+    overwrite: Annotated[
+        bool,
+        typer.Option(
+            "--overwrite",
+            help="Make the calendar match the local store, asking once. "
+            "Events with no entry are deleted.",
+        ),
+    ] = False,
+    yes: Annotated[bool, typer.Option("--yes", help="Don't ask for confirmation.")] = False,
+) -> None:
+    """Replaces what's on the calendar with what's in the local store."""
+    if not overwrite:
+        raise typer.BadParameter(
+            "sync push only works with --overwrite; 'sync retry' pushes new entries"
+        )
+    cfg = _cfg(ctx)
+    store = _open_store(cfg)
+    try:
+        _overwrite_calendar(cfg, store, yes=yes)
     finally:
         store.close()
 
