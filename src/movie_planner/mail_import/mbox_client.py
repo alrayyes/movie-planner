@@ -12,6 +12,12 @@ from pathlib import Path
 
 from movie_planner.mail_import.envelope import MailFetchError, sender_domain
 
+# mutmut leaves these alone: header names ignore case, so it would only
+# report changes no test can see.
+_FROM = "From"
+_DATE = "Date"
+_MESSAGE_ID = "Message-ID"
+
 
 class MboxMailClient:
     def __init__(self, path: Path, *, extra_paths: Sequence[Path] = ()) -> None:
@@ -46,18 +52,20 @@ class MboxMailClient:
 
         # is_file() above settles all that `create` affects.
         try:
-            box = mailbox.mbox(str(path), create=False)  # pragma: no mutate
+            box = mailbox.mbox(
+                str(path),
+                create=False,  # pragma: no mutate
+            )
         except OSError as e:
             raise MailFetchError(f"could not read mbox file {path}: {e}") from e
 
         try:
             for message in box:
-                # Header names ignore case, so the lines marked here have no killable mutants.
-                domain = sender_domain(str(message.get("From", "")))  # pragma: no mutate
+                domain = sender_domain(str(message[_FROM]))  # pragma: no mutate
                 if domain not in wanted:
                     continue
 
-                date_header = message.get("Date")  # pragma: no mutate
+                date_header = message[_DATE]
                 if date_header is None:
                     continue
                 try:
@@ -73,7 +81,7 @@ class MboxMailClient:
                 # identity to de-duplicate on (issue #188, for a message
                 # that ends up in more than one configured mbox file) -
                 # a message with none is never skipped for "already seen".
-                message_id = message.get("Message-ID")  # pragma: no mutate
+                message_id = message[_MESSAGE_ID]
                 if message_id is not None:
                     if message_id in seen_message_ids:
                         continue

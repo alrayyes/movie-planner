@@ -13,6 +13,11 @@ from pathlib import Path
 
 from movie_planner.mail_import.envelope import MailFetchError, sender_domain
 
+# mutmut leaves these alone: header names ignore case, so it would only
+# report changes no test can see.
+_FROM = "From"
+_DATE = "Date"
+
 
 class MaildirMailClient:
     def __init__(self, path: Path) -> None:
@@ -32,15 +37,17 @@ class MaildirMailClient:
 
         # Opening reads nothing, and is_dir() above settles all that `create`
         # affects.
-        box = mailbox.Maildir(str(self._path), create=False)  # pragma: no mutate
+        box = mailbox.Maildir(
+            str(self._path),
+            create=False,  # pragma: no mutate
+        )
 
         for message in box:
-            # Header names ignore case, so the lines marked here have no killable mutants.
-            domain = sender_domain(str(message.get("From", "")))  # pragma: no mutate
+            domain = sender_domain(str(message[_FROM]))  # pragma: no mutate
             if domain not in wanted:
                 continue
 
-            date_header = message.get("Date")  # pragma: no mutate
+            date_header = message[_DATE]
             if date_header is None:
                 continue
             try:
