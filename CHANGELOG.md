@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.41.5](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.41.4...movie-planner-v1.41.5) (2027-01-02)
+
+
+### Bug Fixes
+
+* parse bookings at Tuschinski ([#688](https://github.com/alrayyes/movie-planner/issues/688)) ([be098ee](https://github.com/alrayyes/movie-planner/commit/be098ee98b31d10efd0f5c721259cecf2e56af38)), refs [#685](https://github.com/alrayyes/movie-planner/issues/685)
+
 ## [1.41.4](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.41.3...movie-planner-v1.41.4) (2027-01-02)
 
 
