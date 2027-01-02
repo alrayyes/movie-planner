@@ -99,6 +99,21 @@ def test_fetch_connects_to_the_configured_host_and_port() -> None:
     assert connect_calls == [("127.0.0.1", 1143)]
 
 
+def test_fetch_opens_a_tls_connection_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    conn = FakeImapConnection(messages={b"1": _RAW})
+    opened: list[tuple[str, int]] = []
+
+    def open_tls(host: str, port: int) -> FakeImapConnection:
+        opened.append((host, port))
+        return conn
+
+    monkeypatch.setattr("imaplib.IMAP4_SSL", open_tls)
+    client = ImapMailClient(host="mail.example.com", port=993, username="me", password="secret")
+
+    assert list(client.fetch(["example-chain.com"])) == [_RAW.decode("utf-8")]
+    assert opened == [("mail.example.com", 993)]
+
+
 def test_fetch_logs_in_with_the_configured_credentials() -> None:
     conn = FakeImapConnection(messages={b"1": _RAW})
 
