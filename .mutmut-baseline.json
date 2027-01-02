@@ -28,12 +28,6 @@
   "src/movie_planner/mail_import/envelope.py": {
     "survived": 27
   },
-  "src/movie_planner/mail_import/maildir_client.py": {
-    "survived": 12
-  },
-  "src/movie_planner/mail_import/mbox_client.py": {
-    "survived": 13
-  },
   "src/movie_planner/mail_import/pathe_translate.py": {
     "no tests": 71
   },

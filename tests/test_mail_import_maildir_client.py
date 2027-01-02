@@ -1,4 +1,5 @@
 import mailbox
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
@@ -23,22 +24,24 @@ def _message(*, date: str | None, subject: str) -> str:
     )
 
 
-def _write_maildir(tmp_path: Path, *messages: str) -> Path:
-    """Writes each message to its own file under a fresh Maildir - a
-    freshly re-opened mailbox.Maildir iterates them in the *reverse* of
-    the order they were added here (verified empirically, consistent
-    across repeated runs on this filesystem - mailbox.Maildir's own
-    iteration order is otherwise unspecified). Callers relying on
-    iteration order (the continue-vs-break tests below) pass the
-    message that should be reached *last* first, so it's written (and
-    therefore iterated) after the one a bug would wrongly cut off.
+@pytest.fixture
+def write_maildir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Path]:
+    """A fresh Maildir that is read in the reverse of the order given here.
+
+    A real one comes back in the filesystem's order, which differs between
+    machines, so a `break` written where a `continue` belongs could pass.
+    Pass the message that must be reached last first.
     """
-    path = tmp_path / "maildir"
-    box = mailbox.Maildir(str(path), create=True)
-    for message in messages:
-        box.add(message)
-    box.close()
-    return path
+
+    def write(*messages: str) -> Path:
+        path = tmp_path / "maildir"
+        box = mailbox.Maildir(str(path), create=True)
+        keys = [box.add(message) for message in messages]
+        box.close()
+        monkeypatch.setattr(mailbox.Maildir, "iterkeys", lambda _: reversed(keys))
+        return path
+
+    return write
 
 
 def test_fetch_returns_only_matching_sender_domain_messages() -> None:
@@ -103,10 +106,9 @@ def test_fetch_missing_directory_raises() -> None:
 
 
 def test_fetch_skips_a_message_with_no_date_header_but_still_yields_later_ones(
-    tmp_path: Path,
+    write_maildir: Callable[..., Path],
 ) -> None:
-    path = _write_maildir(
-        tmp_path,
+    path = write_maildir(
         _message(date="Mon, 06 Jul 2026 08:00:00 +0200", subject="Has a date"),
         _message(date=None, subject="No date at all"),
     )
@@ -119,10 +121,9 @@ def test_fetch_skips_a_message_with_no_date_header_but_still_yields_later_ones(
 
 
 def test_fetch_skips_a_message_with_an_unparseable_date_but_still_yields_later_ones(
-    tmp_path: Path,
+    write_maildir: Callable[..., Path],
 ) -> None:
-    path = _write_maildir(
-        tmp_path,
+    path = write_maildir(
         _message(date="Mon, 06 Jul 2026 08:00:00 +0200", subject="Has a date"),
         _message(date="not a real date", subject="Bad date"),
     )
@@ -159,10 +160,9 @@ def test_fetch_a_message_dated_exactly_at_until_is_excluded() -> None:
 
 
 def test_fetch_skips_a_message_before_since_but_still_yields_later_ones(
-    tmp_path: Path,
+    write_maildir: Callable[..., Path],
 ) -> None:
-    path = _write_maildir(
-        tmp_path,
+    path = write_maildir(
         _message(date="Mon, 06 Jul 2026 08:00:00 +0200", subject="In range"),
         _message(date="Sat, 04 Jul 2026 19:00:00 +0200", subject="Too early"),
     )
@@ -173,3 +173,27 @@ def test_fetch_skips_a_message_before_since_but_still_yields_later_ones(
 
     assert len(raw_messages) == 1
     assert extract_envelope(raw_messages[0]).subject == "In range"
+
+
+def test_fetch_skips_a_message_past_until_but_still_yields_later_ones(
+    write_maildir: Callable[..., Path],
+) -> None:
+    path = write_maildir(
+        _message(date="Sat, 04 Jul 2026 19:00:00 +0200", subject="In range"),
+        _message(date="Mon, 06 Jul 2026 08:00:00 +0200", subject="Too late"),
+    )
+
+    raw_messages = list(
+        MaildirMailClient(path).fetch(["example-chain.com"], until=datetime(2026, 7, 5, tzinfo=UTC))
+    )
+
+    assert [extract_envelope(raw).subject for raw in raw_messages] == ["In range"]
+
+
+def test_fetch_skips_another_senders_message_but_still_yields_later_ones(
+    write_maildir: Callable[..., Path],
+) -> None:
+    wanted = _message(date="Mon, 06 Jul 2026 08:00:00 +0200", subject="Wanted")
+    path = write_maildir(wanted, wanted.replace("noreply@example-chain.com", "a@elsewhere.example"))
+
+    assert len(list(MaildirMailClient(path).fetch(["example-chain.com"]))) == 1
