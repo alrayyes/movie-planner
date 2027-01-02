@@ -5758,3 +5758,34 @@ def test_sync_pull_declining_a_link_leaves_the_entry_alone(
     store = _store(config_path)
     assert store.list_entries() == [entry]
     store.close()
+
+
+@pytest.mark.parametrize("logged", [True, False], ids=["changed-entry", "new-entry"])
+def test_sync_pull_stores_the_events_details(
+    config_path: Path, calendar: FakeCalendar, logged: bool
+) -> None:
+    if logged:
+        store = _store(config_path)
+        medium = store.get_or_create_medium("cinema", is_physical_place=True)
+        entry = store.create_entry(title="Arrival", date=date(2026, 2, 1), medium_id=medium.id)
+        store.update_entry(entry.id, caldav_uid="uid")
+        store.close()
+    calendar.add_event(
+        build_vevent(
+            uid="uid",
+            title="Arrival",
+            entry_date=date(2026, 2, 1),
+            start_time=None,
+            end_time=None,
+            venue=None,
+            extra_properties={"X-RATED": "PG-13", "X-POPULARITY": "1.5"},
+        )
+    )
+
+    result = runner.invoke(app, ["--config", str(config_path), "sync", "pull"], input="y\ncinema\n")
+
+    assert result.exit_code == 0, result.output
+    store = _store(config_path)
+    (pulled,) = store.list_entries()
+    assert (pulled.rated, pulled.popularity) == ("PG-13", 1.5)
+    store.close()

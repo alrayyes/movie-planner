@@ -9,7 +9,10 @@ caller (`cli.py`'s `sync pull`) applies an approved candidate via
 `Store.create_entry`/`update_entry`/`delete_entry`.
 """
 
+import logging
+import math
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
 
@@ -23,6 +26,8 @@ from movie_planner.calendar_sync import (
 )
 from movie_planner.store import Entry, Store
 from movie_planner.venue_locations import KNOWN_VENUE_LOCATIONS
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -52,6 +57,54 @@ class ParsedEvent:
     seat: str | None
     room_type: str | None = None
     web: dict[str, str | None] = field(default_factory=dict)
+    # What else a push writes, by entry field, with None for one the event lacks.
+    details: dict[str, str | int | float | None] = field(default_factory=dict)
+
+
+_DETAIL_PROPERTIES: dict[str, tuple[str, Callable[[str], str | int | float]]] = {
+    "rated": ("X-RATED", str),
+    "runtime": ("X-RUNTIME", str),
+    "language": ("X-MOVIE-LANGUAGE", str),
+    "country": ("X-MOVIE-COUNTRY", str),
+    "metascore": ("X-METASCORE", str),
+    "imdb_votes": ("X-IMDB-VOTES", str),
+    "dvd": ("X-DVD", str),
+    "box_office": ("X-BOX-OFFICE", str),
+    "production": ("X-PRODUCTION", str),
+    "website": ("X-WEBSITE", str),
+    "trailer_url": ("X-TRAILER-URL", str),
+    "collection": ("X-COLLECTION", str),
+    "certification": ("X-CERTIFICATION", str),
+    "keywords": ("X-KEYWORDS", str),
+    "budget": ("X-BUDGET", int),
+    "popularity": ("X-POPULARITY", float),
+}
+
+
+def _details(vevent: icalendar.Event) -> dict[str, str | int | float | None]:
+    found: dict[str, str | int | float | None] = {}
+    for name, (prop, read) in _DETAIL_PROPERTIES.items():
+        text = _text(vevent, prop)
+        if not text:
+            found[name] = None
+            continue
+        try:
+            value = read(text)
+        except ValueError:
+            value = None
+        if value is None or not _storable(value):
+            # Left out, so the stored value is neither offered up nor cleared.
+            logger.warning("%s: can't read %s '%s'.", vevent.get("SUMMARY"), prop, text)
+            continue
+        found[name] = value
+    return found
+
+
+def _storable(value: str | int | float) -> bool:
+    if isinstance(value, float):
+        return math.isfinite(value)
+    # SQLite holds a signed 64-bit integer at most.
+    return not isinstance(value, int) or -(2**63) <= value < 2**63
 
 
 def _web_fields(vevent: icalendar.Event) -> dict[str, str | None]:
@@ -189,6 +242,7 @@ def parse_event(ical_text: str) -> ParsedEvent:
         seat=_text(vevent, "X-SEAT"),
         room_type=_text(vevent, "X-ROOM-TYPE"),
         web=_web_fields(vevent),
+        details=_details(vevent),
     )
 
 
@@ -256,9 +310,10 @@ def _diff_entry(entry: Entry, parsed: ParsedEvent, venue_name: str | None) -> li
         ("seat", entry.seat, parsed.seat),
         ("room_type", entry.room_type, parsed.room_type),
     )
+    details = tuple((name, getattr(entry, name), value) for name, value in parsed.details.items())
     return [
         FieldDiff(field=name, stored=stored, calendar=calendar_value)
-        for name, stored, calendar_value in comparisons
+        for name, stored, calendar_value in comparisons + details
         if stored != calendar_value
     ] + _diff_web_fields(entry, parsed)
 

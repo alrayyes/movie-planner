@@ -1958,3 +1958,119 @@ def test_update_changes_the_event_not_an_override_of_one_occurrence() -> None:
 
     assert "SUMMARY:Override" in data
     assert "SUMMARY:Old" not in data
+
+
+# --- #699: a venue the CLI knows nothing about keeps its address ---
+
+_LOCATION_BLOCK = {
+    "LOCATION": "Rex\\, Springfield\\, Nowhere",
+    "GEO": "1.000000;2.000000",
+    "X-CITY": "Springfield",
+    "X-COUNTRY": "Nowhere",
+    "X-STREET-ADDRESS": "Main Street 1",
+    "X-POSTAL-CODE": "1234",
+}
+
+
+def _at_rex(store: Store, calendar: FakeCalendar) -> Entry:
+    medium = store.add_medium("cinema", is_physical_place=True)
+    entry = store.create_entry(title="Dune", date=date(2026, 1, 1), medium_id=medium.id)
+    entry = store.update_entry(entry.id, caldav_uid="uid")
+    calendar.add_event(
+        "\r\n".join(
+            [
+                "BEGIN:VCALENDAR",
+                "BEGIN:VEVENT",
+                "UID:uid",
+                "SUMMARY:Dune",
+                "DTSTART;VALUE=DATE:20260101",
+                *(f"{name}:{value}" for name, value in _LOCATION_BLOCK.items()),
+                "END:VEVENT",
+                "END:VCALENDAR",
+            ]
+        )
+    )
+    return entry
+
+
+def _pushed(calendar: FakeCalendar) -> icalendar.Event:
+    (event,) = calendar.events()
+    return _parse(event.data)
+
+
+@pytest.mark.parametrize("venue", ["Rex", "Rex, Springfield, Nowhere"])
+def test_push_update_keeps_the_address_of_a_venue_it_has_none_for(store: Store, venue: str) -> None:
+    calendar = FakeCalendar()
+    entry = _at_rex(store, calendar)
+
+    CalendarSync(store, CalendarClient(calendar)).push_update(entry, venue=venue)
+
+    event = _pushed(calendar)
+    assert event["location"] == "Rex, Springfield, Nowhere"
+    assert event["geo"].to_ical() == "1.0;2.0"
+    assert [str(event[name]) for name in list(_LOCATION_BLOCK)[2:]] == [
+        "Springfield",
+        "Nowhere",
+        "Main Street 1",
+        "1234",
+    ]
+
+
+@pytest.mark.parametrize("venue", ["Roxy", "Re", None])
+def test_push_update_drops_the_old_address_when_the_venue_changes(
+    store: Store, venue: str | None
+) -> None:
+    calendar = FakeCalendar()
+    entry = _at_rex(store, calendar)
+
+    CalendarSync(store, CalendarClient(calendar)).push_update(entry, venue=venue)
+
+    event = _pushed(calendar)
+    assert str(event.get("location")) == str(venue)
+    assert not [name for name in list(_LOCATION_BLOCK)[1:] if name in event]
+
+
+def test_push_update_writes_the_details_it_has_beside_the_ones_it_keeps(store: Store) -> None:
+    calendar = FakeCalendar()
+    entry = _at_rex(store, calendar)
+
+    CalendarSync(store, CalendarClient(calendar)).push_update(
+        entry, venue="Rex", geo=(3.0, 4.0), postal_code="9999"
+    )
+
+    event = _pushed(calendar)
+    assert event["geo"].to_ical() == "3.0;4.0"
+    assert str(event["X-POSTAL-CODE"]) == "9999"
+    assert str(event["X-CITY"]) == "Springfield"
+    assert event["location"] == "Rex, Springfield, Nowhere"
+
+
+@pytest.mark.parametrize(
+    ("cleared", "gone"),
+    [
+        ({"city": None}, "X-CITY"),
+        ({"country": None}, "X-COUNTRY"),
+        ({"street_address": None}, "X-STREET-ADDRESS"),
+        ({"postal_code": None}, "X-POSTAL-CODE"),
+        ({"latitude": None}, "GEO"),
+        ({"longitude": None}, "GEO"),
+    ],
+)
+def test_push_update_removes_a_detail_cleared_from_the_venue(
+    store: Store, cleared: dict[str, None], gone: str
+) -> None:
+    calendar = FakeCalendar()
+    entry = _at_rex(store, calendar)
+    venue = store.get_or_create_venue("Rex")
+    store.update_venue("Rex", **cleared)
+    entry = store.update_entry(entry.id, venue_id=venue.id)
+
+    CalendarSync(store, CalendarClient(calendar)).push_update(entry, venue="Rex")
+
+    event = _pushed(calendar)
+    assert gone not in event
+    # A cleared address part rewrites LOCATION; cleared coordinates don't.
+    expected = "Rex, Springfield, Nowhere" if gone == "GEO" else "Rex"
+    assert str(event["location"]) == expected
+    kept = set(list(_LOCATION_BLOCK)[1:]) - {gone}
+    assert kept <= set(event)

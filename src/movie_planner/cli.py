@@ -2316,8 +2316,8 @@ def _apply_new_candidate(store: Store, parsed: ParsedEvent) -> None:
         release_year=parsed.release_year,
         poster_url=parsed.poster_url,
         room_type=parsed.room_type,
-        # Any: the names are update_entry's string fields, which mypy can't tell.
-        **cast("dict[str, Any]", parsed.web),
+        # Any: mypy can't tell which of update_entry's fields these are.
+        **cast("dict[str, Any]", parsed.details | parsed.web),
     )
 
 
@@ -2339,6 +2339,7 @@ def _apply_changed_candidate(store: Store, candidate: ChangedCandidate) -> None:
         row=parsed.row,
         seat=parsed.seat,
         room_type=parsed.room_type,
+        **cast("dict[str, Any]", parsed.details),
         # Only what was shown: a value with no difference stays as stored.
         **cast(
             "dict[str, Any]",

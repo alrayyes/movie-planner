@@ -58,6 +58,12 @@ either.
   same "never a guess" rule the chain/city/ country table above already follows.
   Additive to `LOCATION`, not a replacement - a client without `GEO` support
   still gets the address string.
+
+  An update to a venue the table doesn't know writes the place details it has.
+  Any it has none for stay on the event, as long as `LOCATION` names that
+  venue, unless you cleared them from the venue. A number `sync pull` can't
+  read is logged and left alone.
+
 - `DTSTART`/`DTEND`, depending on how much time data the entry has:
   - date only → `DTSTART` is a `DATE` value (an all-day event), no
     `DTEND`.

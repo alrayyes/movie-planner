@@ -209,8 +209,8 @@ catching up after using
 [movie-planner-web](https://github.com/alrayyes/movie-planner-web)
 to create, edit, or delete an entry directly on the calendar. See
 [`calendar-schema.md`](calendar-schema.md) for exactly which
-fields it compares: structured `X-*` properties, including the web app's
-own notes, ratings and synopsis on an event it saved last. It never reads
+fields it compares: every structured `X-*` property a push writes, and the
+web app's own notes, ratings and synopsis on an event it saved last. It never reads
 the free-text description.
 
 ## `export`
