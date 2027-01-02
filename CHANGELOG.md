@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.41.3](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.41.2...movie-planner-v1.41.3) (2027-01-02)
+
+
+### Bug Fixes
+
+* read the room type from real Pathé mails ([#684](https://github.com/alrayyes/movie-planner/issues/684)) ([854f258](https://github.com/alrayyes/movie-planner/commit/854f258f5ae62665cf2621dba10f763c85e3b045))
+
 ## [1.41.2](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.41.1...movie-planner-v1.41.2) (2027-01-02)
 
 
