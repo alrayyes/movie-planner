@@ -24,7 +24,7 @@ _DATETIME_RE = re.compile(
 )
 _CINEMA_RE = re.compile(r"^(Pathé [^\n]+)$", re.MULTILINE)
 _AUDITORIUM_RE = re.compile(r"^(Auditorium[^\n]*)$", re.MULTILINE)
-_BOOKING_REF_RE = re.compile(r"Booking number\s*\n+\s*(N°\S+)")
+_BOOKING_REF_RE = re.compile(r"Booking number\s*\n+\s*(N°\S+|(?!N°)[A-Z0-9]+(?![\w-]))")
 
 # The shape movie_planner.mail_import.envelope's own HTML-to-text
 # fallback produces for a real, HTML-only Pathé confirmation
@@ -55,8 +55,6 @@ _HTML_LEGACY_AUDITORIUM_RE = re.compile(
 )
 
 
-# Only formats that name one product: a bare "Dolby" could be Cinema or
-# Atmos, so it stays empty rather than guessed.
 _ROOM_TYPES = ("IMAX", "Dolby Cinema", "Dolby Atmos", "4DX", "ScreenX")
 _ROOM_LINES = ("Auditorium", "Zaal")
 
@@ -95,7 +93,9 @@ class PatheBooking:
         if start is None:
             return None
         room = details[start:].lower()
-        return next((name for name in _ROOM_TYPES if name.lower() in room), None)
+        named = next((name for name in _ROOM_TYPES if name.lower() in room), None)
+        # Pathé prints just "DOLBY" for its Dolby Cinema halls.
+        return named or ("Dolby Cinema" if "dolby" in room else None)
 
 
 def _extract_body(raw: str) -> str:
@@ -105,7 +105,8 @@ def _extract_body(raw: str) -> str:
 
     msg = email.message_from_string(raw, policy=email.policy.default)
     if not msg.is_multipart():
-        return msg.get_content()  # type: ignore[no-any-return]
+        content: str = msg.get_content()
+        return html_to_text(content) if msg.get_content_type() == "text/html" else content
 
     # A part with Content-Disposition: attachment is never the message
     # body, even one mislabeled as text/plain by the sender's own
@@ -424,6 +425,44 @@ def _parse_reservering_shape(body: str, received_date: date | None) -> PatheBook
     )
 
 
+# The Dutch tickets from 2023 on: title (often with the format in
+# brackets), a dated line that now carries the year, cinema, auditorium.
+# The booking code sits on its own line above the "Tickets" heading.
+_DATED_HEADER_RE = re.compile(
+    r"^(?P<title>[^\n]+?)(?: \((?:dolby|imax|4dx)\))?\n"
+    r"\w+dag (?P<day>\d{1,2}) (?P<month>[a-zA-Z]+) (?P<year>\d{4})"
+    r" om (?P<start>\d{2}:\d{2}) tot (?P<end>\d{2}:\d{2})\n"
+    r"(?P<cinema>[^\n]+)\n"
+    r"(?P<auditorium>Zaal[^\n]*)\n"
+    r"(?P<seat>[^\n]+)",
+    re.IGNORECASE | re.MULTILINE,
+)
+_DATED_REF_RE = re.compile(r"^([A-Z0-9]{5,10})\nTickets\n", re.MULTILINE)
+
+
+def _parse_dated_ticket_shape(body: str, received_date: date | None) -> PatheBooking | None:
+    header_match = _DATED_HEADER_RE.search(body)
+    ref_match = _DATED_REF_RE.search(body)
+    if not (header_match and ref_match):
+        return None
+    month = _DUTCH_MONTHS.get(header_match["month"].lower())
+    if month is None:
+        return None
+
+    row, seat = _extract_row_seat(body)
+    return PatheBooking(
+        title=header_match["title"].strip(),
+        date=date(int(header_match["year"]), month, int(header_match["day"])),
+        start_time=time.fromisoformat(header_match["start"]),
+        end_time=time.fromisoformat(header_match["end"]),
+        cinema=_cinema_without_city(header_match["cinema"]),
+        booking_ref=ref_match.group(1),
+        screening_details=f"{header_match['auditorium'].strip()}, {header_match['seat'].strip()}",
+        row=row,
+        seat=seat,
+    )
+
+
 @dataclass(frozen=True)
 class _Template:
     """One named, dated Pathé confirmation template - self-documenting
@@ -451,6 +490,7 @@ _TEMPLATES: tuple[_Template, ...] = (
         _parse_ticketbevestiging_shape,
     ),
     _Template("reservering", "2019, info.pathe.nl (#200)", _parse_reservering_shape),
+    _Template("dated-ticket", "2023 onwards, HTML-only", _parse_dated_ticket_shape),
 )
 
 

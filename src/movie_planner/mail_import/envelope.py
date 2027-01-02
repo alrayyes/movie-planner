@@ -155,7 +155,10 @@ def _extract_body(msg: email.message.EmailMessage) -> str:
     # and a fully-replaced URL match leaves none either way, so no
     # digit-presence test can tell the two apart.
     if not msg.is_multipart():
-        return msg.get_content()  # type: ignore[no-any-return]
+        content: str = msg.get_content()
+        # Some senders' whole message is one HTML part, with no multipart
+        # wrapper around it.
+        return html_to_text(content) if msg.get_content_type() == "text/html" else content
 
     # A part with Content-Disposition: attachment is never the message
     # body, even one mislabeled as text/plain or text/html by the

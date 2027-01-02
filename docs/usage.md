@@ -50,7 +50,8 @@ shows up in `show`, is shared through the calendar event and survives
 
 A Pathé confirmation fills it in when its auditorium line names `IMAX`,
 `Dolby Cinema`, `Dolby Atmos`, `4DX`, or `ScreenX`. A bare `DOLBY` could be
-either Dolby product, so it stays empty.
+either Dolby product elsewhere, but Pathé uses it for its Dolby Cinema
+halls, so that's what gets recorded.
 
 ## `--json` output
 

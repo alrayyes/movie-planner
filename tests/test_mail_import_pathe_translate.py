@@ -171,5 +171,5 @@ def test_a_named_room_type_reaches_the_row() -> None:
     }
 
     assert _row_from_envelope(envelope)["room_type"] == "IMAX"
-    envelope["body"] = PATHE_EMAIL_PLAIN
+    envelope["body"] = PATHE_EMAIL_PLAIN.replace("DOLBY", "")
     assert "room_type" not in _row_from_envelope(envelope)
