@@ -12,9 +12,6 @@
     "no tests": 37,
     "survived": 196
   },
-  "src/movie_planner/display.py": {
-    "survived": 32
-  },
   "src/movie_planner/duplicates.py": {
     "survived": 21
   },
