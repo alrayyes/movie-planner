@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.41.2](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.41.1...movie-planner-v1.41.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* clear the web app's copy of a cleared value ([#680](https://github.com/alrayyes/movie-planner/issues/680)) ([61a8a5a](https://github.com/alrayyes/movie-planner/commit/61a8a5add110f4329d6fafea81241f64a5c805f1))
+
 ## [1.41.1](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.41.0...movie-planner-v1.41.1) (2027-01-02)
 
 
