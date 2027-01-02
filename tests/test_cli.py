@@ -6315,7 +6315,7 @@ def test_sync_overwrite_leaves_an_entry_whose_own_event_cannot_be_read(
     store = _store(config_path)
     # A pull adds the twin as its own entry; the skipped one keeps its event.
     arrivals = [e.caldav_uid for e in store.list_entries() if e.title == "Arrival"]
-    assert sorted(arrivals) == (["odd", "twin"] if direction == "pull" else ["odd"])
+    assert sorted(arrivals, key=str) == (["odd", "twin"] if direction == "pull" else ["odd"])
     store.close()
     assert calendar.events_by_uid["twin"].deleted is False
 
