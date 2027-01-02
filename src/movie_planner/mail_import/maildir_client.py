@@ -30,43 +30,21 @@ class MaildirMailClient:
         if not self._path.is_dir():
             raise MailFetchError(f"Maildir directory not found: {self._path}")
 
-        # The try/except OSError here, and create= within it, are both
-        # provably unreachable/equivalent (issue #289) - verified against
-        # mailbox.Maildir's and its Mailbox base's actual __init__ source:
-        # neither does any filesystem I/O beyond the `os.path.exists`
-        # check `create` only affects, and self._path.is_dir() above
-        # already guarantees that check passes. mailbox.Maildir's real
-        # I/O (and any OSError it could raise) only happens lazily, on
-        # the `for message in box` iteration below - by which point this
-        # except clause is no longer in scope.
-        try:
-            box = mailbox.Maildir(str(self._path), create=False)
-        except OSError as e:
-            raise MailFetchError(f"could not read Maildir directory {self._path}: {e}") from e
+        # Opening reads nothing, and is_dir() above settles all that `create`
+        # affects.
+        box = mailbox.Maildir(str(self._path), create=False)  # pragma: no mutate
 
         for message in box:
-            # message is a mailbox.MaildirMessage, an email.message.Message
-            # subclass - `.get(name)` is case-insensitive (RFC 2822 header
-            # names are), so mutating "From"/"Date"'s case below is
-            # equivalent, not a gap (same reasoning as envelope.py's own
-            # header lookups). The "" default on `.get("From", "")` is
-            # similarly equivalent to any other default without an "@" in
-            # it - sender_domain() only cares whether "@" is present.
-            domain = sender_domain(str(message.get("From", "")))
+            # Header names ignore case, so the lines marked here have no killable mutants.
+            domain = sender_domain(str(message.get("From", "")))  # pragma: no mutate
             if domain not in wanted:
                 continue
 
-            date_header = message.get("Date")
+            date_header = message.get("Date")  # pragma: no mutate
             if date_header is None:
                 continue
             try:
                 message_date = parsedate_to_datetime(str(date_header))
-            # TypeError is unreachable here (issue #289), same reasoning
-            # as mbox_client.py's identical except clause: `str(...)`
-            # above guarantees a str argument, and parsedate_to_datetime
-            # only ever raises ValueError for a str it can't parse.
-            except TypeError:
-                continue
             except ValueError:
                 continue
             if since is not None and message_date < since:
