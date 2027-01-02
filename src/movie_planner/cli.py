@@ -2427,7 +2427,7 @@ def _overwrite_store(store: Store, db_path: Path, ical_texts: list[str], *, yes:
     # An entry whose event is there but can't be read isn't gone. Without a
     # UID there's no telling whose event it is, so then nothing is.
     odd_uids = {e.uid for e in unreadable}
-    odd_titles = {e.title for e in unreadable if e.title is not None}
+    odd_titles = {title for e in unreadable for title in e.titles}
     orphans = [
         e
         for e in orphans
@@ -2520,7 +2520,8 @@ def _overwrite_calendar(cfg: config_module.Config, store: Store, *, yes: bool) -
     events, unreadable = read_events(texts)
     _name_unreadable(unreadable)
     # What can't be read is left alone: not updated, and never deleted.
-    odd_uids = {e.uid for e in unreadable}
+    odd_uids = {e.uid for e in unreadable if e.uid is not None}
+    skipped = {(e.date, e.title) for e in entries if e.caldav_uid in odd_uids}
     entries = [e for e in entries if e.caldav_uid not in odd_uids]
     uids = {e.uid for e in events}
     links = {
@@ -2528,7 +2529,9 @@ def _overwrite_calendar(cfg: config_module.Config, store: Store, *, yes: bool) -
     }
     matched = [e for e in entries if e.id in links or e.caldav_uid in uids]
     missing = [e for e in entries if e.id not in links and e.caldav_uid not in uids]
-    orphans = sorted(uids - {links.get(e.id, e.caldav_uid) for e in matched})
+    # Nor is a readable twin of an entry that's being left alone.
+    twins = {e.uid for e in events if (e.date, e.title) in skipped}
+    orphans = sorted(uids - twins - {links.get(e.id, e.caldav_uid) for e in matched})
 
     typer.echo(
         f"Overwrite the calendar: {len(missing)} to add, {len(matched)} to update, "
