@@ -6082,7 +6082,44 @@ def test_sync_push_overwrite_reports_what_failed(
     result = _push_overwrite(config_path, "--yes")
 
     assert result.exit_code == 1
-    assert "Added 0, updated 2, deleted 1." in result.output
+    # The event with no entry may be the only copy of what didn't get added.
+    assert "Added 0, updated 2, deleted 0." in result.output
+    assert "Nothing was deleted" in result.output
+    assert "1 failed" in result.output
+    assert not any(e.deleted for e in calendar.events_by_uid.values())
+
+
+def test_sync_push_overwrite_does_not_count_a_failed_update(
+    config_path: Path, calendar: FakeCalendar, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _store_and_calendar_that_differ(config_path, calendar)
+
+    def _refuse(self: CalendarClient, uid: str, **kwargs: object) -> None:
+        raise ConnectionError("simulated failure")
+
+    monkeypatch.setattr(CalendarClient, "update_event", _refuse)
+
+    result = _push_overwrite(config_path, "--yes")
+
+    assert result.exit_code == 1
+    assert "Added 1, updated 0, deleted 1." in result.output
+    assert "2 failed" in result.output
+
+
+def test_sync_push_overwrite_does_not_count_a_failed_delete(
+    config_path: Path, calendar: FakeCalendar, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _store_and_calendar_that_differ(config_path, calendar)
+
+    def _refuse(self: CalendarClient, uid: str) -> None:
+        raise ConnectionError("simulated failure")
+
+    monkeypatch.setattr(CalendarClient, "delete_event", _refuse)
+
+    result = _push_overwrite(config_path, "--yes")
+
+    assert result.exit_code == 1
+    assert "Added 1, updated 2, deleted 0." in result.output
     assert "1 failed" in result.output
 
 

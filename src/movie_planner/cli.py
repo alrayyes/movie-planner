@@ -2530,7 +2530,11 @@ def _overwrite_calendar(cfg: config_module.Config, store: Store, *, yes: bool) -
             client=client,
         )
         added += pushed.caldav_uid is not None
-    for uid in orphans:
+    # An event with no entry may be the only copy of one that wasn't added.
+    kept = orphans if added < len(missing) else []
+    if kept:
+        typer.echo("Nothing was deleted, because not everything could be added.", err=True)
+    for uid in [] if kept else orphans:
         try:
             client.delete_event(uid)
         except Exception as e:  # noqa: BLE001 - one event must not stop the rest
@@ -2538,7 +2542,7 @@ def _overwrite_calendar(cfg: config_module.Config, store: Store, *, yes: bool) -
         else:
             deleted += 1
     typer.echo(f"Added {added}, updated {updated}, deleted {deleted}.")
-    failed = len(matched) + len(missing) + len(orphans) - updated - added - deleted
+    failed = len(matched) + len(missing) + len(orphans) - len(kept) - updated - added - deleted
     if failed:
         typer.echo(f"{failed} failed. Run it again to finish.", err=True)
         raise typer.Exit(1)

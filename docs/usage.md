@@ -223,11 +223,17 @@ is refused. To undo, move the copy back over the database.
 
 `sync push --overwrite` does the reverse. It says how many events it'll add,
 update and delete, and asks once; `--yes` skips the question. An entry's
-event is updated in place, found by its UID or else by date and title. An
-entry with no event gets one, and an event with no entry is deleted. Values
-the web app added that your store never held stay on an updated event, as do
-other apps' properties. The calendar is copied to an `.ics` file next to the
-database first and its path is printed. An empty store is refused. No OMDb or
+event is updated in place, found by its UID or else by exactly the same date
+and title. Two viewings of one film on one day can't be told apart that way,
+so their events are deleted and added afresh. An entry with no event gets
+one, and an event with no entry is deleted, unless something couldn't be
+added, in which case nothing is deleted.
+
+An updated event takes the store's values, so a director, seat or time the
+store lacks comes off it. Notes and other things only the web app writes
+stay, as do other apps' properties. The calendar is copied to an `.ics` file
+next to the database first and its path is printed, to look things up in:
+there's no command that restores it. An empty store is refused. No OMDb or
 TMDb request is made.
 
 ## `export`
