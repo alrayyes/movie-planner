@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.43.0](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.42.1...movie-planner-v1.43.0) (2027-01-02)
+
+
+### Features
+
+* add sync pull --overwrite ([#710](https://github.com/alrayyes/movie-planner/issues/710)) ([a5b6809](https://github.com/alrayyes/movie-planner/commit/a5b68096ab68d7fee790ac9c4bf0380024c97564))
+
 ## [1.42.1](https://github.com/alrayyes/movie-planner/compare/movie-planner-v1.42.0...movie-planner-v1.42.1) (2027-01-02)
 
 
